@@ -158,9 +158,13 @@ tracking:
   suspicious_angular_speed: 30.0
 recovery:
   # SUSPECT 围绕最后可信位置的候选搜索半径，单位为米。
-  suspect_search_radius: 30.0
+  # ★★★ 2026-12-23：与 sim_uwb 档对齐（30 → **10**）。实测 30 m 半径下恢复跳过
+  #   12.38 m / 174.5°（180° 镜像）；本文件是 run_sim 默认（UWB=0）用的后端配置，
+  #   之前只有 sim_uwb 改了 ⇒ **默认档还在旧值**。回退：30.0。
+  suspect_search_radius: 10.0
   # LOST 描述子候选的宽域搜索半径，单位为米；0 表示不限。
-  lost_search_radius: 35.0
+  # ★ 2026-12-23：与 sim_uwb 对齐（35 → 12）。回退：35.0。
+  lost_search_radius: 12.0
   source:
     # 一次观测成立所需的最少因果点云帧数。
     min_frames: 2
@@ -243,7 +247,8 @@ uwb:
   # UWB 物理时刻到真实前端位姿端点的最大时间差，单位为秒。
   odom_sync_tolerance: 0.25
   # 以 UWB 位置召回先验关键帧的搜索半径，单位为米。
-  recovery_search_radius: 2.0
+  # ★ 2026-12-23：与 sim_uwb 对齐（2 → 5；本档 UWB 关闭，不影响行为，仅保持一致）。
+  recovery_search_radius: 5.0
   # UWB 位置召回最多保留的先验关键帧数量。
   recovery_candidates: 8
   # 单次 UWB 高度观测或固定高度规范的标准差，单位为米。

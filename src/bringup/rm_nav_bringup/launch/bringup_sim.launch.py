@@ -4249,6 +4249,18 @@ def generate_launch_description():
         executable='static_transform_publisher',
         name='map_to_odom_static_tf',
         output='screen',
+        # ★★★ 2026-12-23：**只在"没有人发 map→odom"的档位**才起这条静态 identity 桥。
+        #   · 需要它的档：zlio 档（mode=nav、localization=''，本仓 bringup_zlio 走这条）、
+        #     以及 LIO 当绝对定位的回退档（localization=''）；
+        #   · **不需要/会重复**的档：amcl / beluga / slam_toolbox / icp / gicp / small_gicp /
+        #     cartographer（各自发 map→odom）、mapping / slam_nav（在线 SLAM 自己发）。
+        #     之前无条件发布 ⇒ 那些档位 /tf 与 /tf_static 里**同一条边两个发布者**
+        #     （tf2 动态优先，通常无感；但 AMCL 没出 TF 时会被 identity 掩盖成"看起来正常"）。
+        #   · small_point_lio + localization='' 已有专用 tf_bridge_spl_map_to_odom ⇒ 排除。
+        condition=IfCondition(PythonExpression([
+            "'", LaunchConfiguration('mode'), "' == 'nav' and '",
+            LaunchConfiguration('localization'), "' == '' and '",
+            LaunchConfiguration('lio'), "' != 'small_point_lio'"])),
         arguments=['--x', '0', '--y', '0', '--z', '0',
                    '--roll', '0', '--pitch', '0', '--yaw', '0',
                    '--frame-id', 'map', '--child-frame-id', 'odom'],

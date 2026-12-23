@@ -34,6 +34,13 @@ case "$LOCAL_OBSTACLE" in
   mask)
     # 老命令的 mask_impl 语义 ⇒ 障碍层统一用 stvl
     LOCAL_OBSTACLE="stvl" ;;
+  scan)
+      # ★ 2026-12-23：本脚本固定传 `gravity:=base`（逐点高度语义）；bringup_sim 会**硬拒绝**
+      #   `gravity:=base + local_obstacle:=scan`（2D 平盘没有逐点高度 ⇒ 局部代价图半盲）。
+      #   以前这里会原样传下去、launch 才报错；现在在入口就说清楚。
+      echo "✗ scan 档在本链不可用：run_sim 固定 gravity:=base，bringup_sim 拒绝与 local_obstacle:=scan 组合。" >&2
+      echo "  用: ./tools/scripts/run_sim.sh stvl（默认）| cloud | stvl_both" >&2
+      exit 1 ;;
 esac
 
 # ★★★ 2026-11-12：默认改成 **costmap** —— 即"STVL 的 2D 结果二值化后喂给 T-DT"。

@@ -2505,3 +2505,236 @@ def _perception_param_subs(rm_nav_bringup_dir):
                    '或删掉 launch 里这一路参数（回到"没有这一级"的行为）',
         slot_map={'robot11': ('config', 'traversability_near_ground_robot11.yaml')})
     return segmentation_params, traversability_params_list, self_mask_params, near_ground_params
+
+
+def _lio_param_files(rm_nav_bringup_dir):
+    """LIO 槽位的参数文件与 RViz 配置（唯一真源）。
+
+    给 bringup_sim 的 LIO group 与 localization.launch.py 共用。`small_point_lio`
+    走 `_PackageShareFile`（惰性 → 没装该包时不选这个槽位也能启动）。
+    """
+    fastlio_mid360_params = os.path.join(get_package_share_directory('fast_lio'), 'config', 'fastlio_mid360_sim.yaml')
+    fastlio_rviz_cfg_dir = os.path.join(rm_nav_bringup_dir, 'rviz', 'fastlio.rviz')
+    ##################################### FAST_LIO parameters end #####################################
+
+    ################################### POINT_LIO parameters start ####################################
+    # 参数已回归 point_lio 包自身 config/（R1）
+    pointlio_mid360_params = os.path.join(get_package_share_directory('point_lio'), 'config', 'pointlio_mid360_sim.yaml')
+    pointlio_rviz_cfg_dir = os.path.join(rm_nav_bringup_dir, 'rviz', 'pointlio.rviz')
+    #################################### POINT_LIO parameters end #####################################
+
+    ################################# SMALL_POINT_LIO parameters start ###############################
+    # 参数放在 vendored 包自身 config/（与 fastlio/pointlio 同一口径：算法参数随包走）
+    # ★ 2026-10-05：本槽位改读 **mid360_sim_tuned.yaml**（不是 mid360_sim.yaml）。
+    #   原因：mid360_sim.yaml = "仿真输入契约 + 上游默认滤波器参数"，离线重放实测**跟不住**
+    #   （40 s 窗口轨迹 30.2 m，同窗口真值 5.51 m / FAST-LIO 参照 6.22 m）；tuned 版只改 4 个
+    #   滤波器/点云键（space_downsample=false、imu_meas_omg_cov=0.2、velocity_cov=0.3、
+    #   acceleration_cov=50），同一份 bag 上降到 **6.9 m、形状误差 ATE 0.42 m**（FAST-LIO 参照
+    #   7.06 m / ATE 0.59 m）。逐键理由、完整 A/B 表与"能不能用"的诚实结论见 docs/lio_slots.md §5.5~§5.8。
+    #   回退：把下面这行的文件名换回 'mid360_sim.yaml'（一行改动）。
+    # ★ 2026-10-05 修复：路径改为 **惰性解析**（_PackageShareFile）—— 见文件顶部那段说明。
+    #   以前这里是无条件 get_package_share_directory('small_point_lio')，机器上没装这个包时
+    #   连 `lio:=fastlio localization:=amcl` 都起不来（用户实测 PackageNotFoundError）。
+    #   现在只有真选 lio:=small_point_lio 时才会去查包。
+    small_point_lio_params = _PackageShareFile(
+        'small_point_lio', 'config', 'mid360_sim_tuned.yaml')
+    # RViz 直接复用 pointlio 的配置（Fixed Frame = odom，含 TF/Odometry/Path/CloudRegistered 四类显示）
+    # —— 本槽位的话题名与点云语义都相同，不值得为它多维护一份 .rviz。
+    small_point_lio_rviz_cfg_dir = os.path.join(rm_nav_bringup_dir, 'rviz', 'pointlio.rviz')
+
+    return (fastlio_mid360_params, fastlio_rviz_cfg_dir, pointlio_mid360_params,
+            pointlio_rviz_cfg_dir, small_point_lio_params, small_point_lio_rviz_cfg_dir)
+
+
+def _nav2_param_subs(rm_nav_bringup_dir):
+    """nav2 公共段/槽位参数与 map 路径（唯一真源）。
+
+    返回 `(nav2_map_dir, empty_map_dir, nav2_params_dir, nav2_params_file_dir,
+    nav2_base_params_for_slot, nav2_params_launch_args)`。
+    """
+    nav2_map_dir = LaunchConfiguration('map_yaml')
+    empty_map_dir = os.path.join(rm_nav_bringup_dir, 'map', 'empty_map.yaml')
+    # nav2 参数已回归自研 rm_navigation 包 params/（R1）。
+    # ★ 2026-10-05 params 分层重构（动机/等价性证明见 docs/cod_nav_2026_migration_worksheet.md §J）：
+    #   以前 = 「一个组合一份 full copy」（4 nav × 2 planner = 8 份，每份 ~400 行），
+    #   代价是改一个公共参数要改 N 份、少一个组合文件就起不来。
+    #   现在 = 公共段 + 两个正交槽位，**三份文件按顺序**（base → planner 槽 → controller 槽）传给同一个 nav2 节点：
+    #     nav2_params_sim_base.yaml                公共段（除 planner_server / controller_server 外的全部段）
+    #     nav2_params_sim_planner_<planner>.yaml   planner_server 段（planner:=navfn | smac2d，默认 navfn）
+    #     nav2_params_sim_controller_<nav>.yaml    controller_server 段（nav:=rpp | dwb | teb | mppi，默认 rpp）
+    #   ROS 2 的 parameters= 支持多份 YAML **按参数逐键**叠加（同名参数后写覆盖，同一段里没写的键仍来自前一份文件），
+    #   每个节点只读自己名字那一段 ⇒ 三段互不冲突。加新规划器/控制器 = 只加一个槽位文件 + 这里一个 choices。
+    nav2_params_dir = os.path.join(get_package_share_directory('rm_navigation'), 'params')
+    # ⚠️ 这个 list 不能直接塞进 launch_arguments：launch 会把 list 里的 substitution 逐个 perform 后
+    #   **拼接成一个字符串**（normalize_to_list_of_substitutions + perform_substitutions）
+    #   ⇒ 传下去会变成 "…base.yaml…planner…yaml…controller…yaml" 三串相连的假路径。
+    #   所以按槽位拆成三个入参（params_file / params_file_planner / params_file_controller）。
+    nav2_params_file_dir = [
+        PathJoinSubstitution([nav2_params_dir, 'nav2_params_sim_base.yaml']),
+        PathJoinSubstitution([nav2_params_dir, PythonExpression([
+            "'nav2_params_sim_planner_' + '", LaunchConfiguration('planner'), "' + '.yaml'"])]),
+        PathJoinSubstitution([nav2_params_dir, PythonExpression([
+            "'nav2_params_sim_controller_' + '", LaunchConfiguration('nav'), "' + '.yaml'"])]),
+    ]
+    # 逐槽位传参（老的入参名 params_file 保留 = 公共段 ⇒ 单文件用法仍然可用）
+    # ★ 2026-10-07 Phase 3：公共段按槽位走一遍**深合并**（一个覆盖层都不命中时原样返回同一份
+    #   base ⇒ 默认槽位逐字节不变）。
+    #   · robot:=robot11            → 覆盖层只含代价图几何键（足印内切 0.300 / 外接 0.3565）——
+    #     rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml
+    #     （文件头与 docs/robot_models.md §11.6/§11.9）。
+    #   · global_obstacle:=scan     → 覆盖层只含**全局 2D scan 层的 min_obstacle_height**（−1.0）——
+    #     rm_nav_bringup/config/nav2_params_sim_global_scan_obstacle.yaml。
+    #     为什么必须有这一层：扫描面在 map 帧里的 z ≈ −0.18 m，被 nav2 的 z 闸**静默**全丢
+    #     ⇒ 全局图恒等于 static+inflation（根因/实测见 docs/frame_contract_v3_measurements.md §15）。
+    #     默认 `global_obstacle:=stvl` 不命中 ⇒ 参数文件逐字节不变。
+    #   · scan_band_min != 0.0 + 局部 2D scan 源
+    #                               → 覆盖层只含**局部 2D scan 层的两个 min_obstacle_height**（默认
+    #     −0.05，值由 launch 参数绑定）—— rm_nav_bringup/config/nav2_params_sim_local_scan_band.yaml。
+    #     为什么必须有这一层：§25 的 hybrid 最低波束端点只有 +0.007 m（LIO z 漂移 −0.065…−0.077），
+    #     7 mm 余量太薄；−0.05 给 57 mm。回滚 `scan_band_min:=0.0` ⇒ 不命中、逐字节回到改动前。
+    #     **只写 local_costmap**：STVL 的 3D 带与全局 −1.0 覆盖一个字节都不动（§26）。
+    nav2_base_params_for_slot = _Nav2ParamsForSlot(
+        os.path.join(nav2_params_dir, 'nav2_params_sim_base.yaml'),
+        layers=(
+            ('robot11',
+             os.path.join(rm_nav_bringup_dir, 'config', 'nav2_params_sim_robot11_costmap.yaml'),
+             lambda ctx: _Nav2ParamsForSlot._cfg(ctx, 'robot') == 'robot11'),
+            ('global_scan',
+             os.path.join(rm_nav_bringup_dir, 'config',
+                          'nav2_params_sim_global_scan_obstacle.yaml'),
+             lambda ctx: _Nav2ParamsForSlot._cfg(ctx, 'global_obstacle') == 'scan'),
+            ('local_scan_band',
+             os.path.join(rm_nav_bringup_dir, 'config',
+                          'nav2_params_sim_local_scan_band.yaml'),
+             _scan_band_layer_active,
+             # 覆盖文件里的 −0.05 只是默认值/文档；真值来自 launch 参数（`0.0` 时整层不命中）。
+             (('local_costmap.local_costmap.ros__parameters.obstacle_layer.min_obstacle_height',
+               LaunchConfiguration('scan_band_min')),
+              ('local_costmap.local_costmap.ros__parameters.obstacle_layer.scan.min_obstacle_height',
+               LaunchConfiguration('scan_band_min')))),
+            # ★ 2026-10-21（契约 §4.11/§4.14）：局部帧由 `gravity` 派生（tf ⇒ odom_level；
+            #   base|lio|raw ⇒ odom）。只改**两个叶子键**：local_costmap.global_frame 与
+            #   behavior_server.global_frame（后者吃的就是这张局部代价图）。全局仍是 map、
+            #   stvl 的全局 profile 与 global_obstacle:=scan 的 −1.0 覆盖层**一个字节都不动**。
+            #   非 tf 档 ⇒ 本层 predicate 为假 ⇒ 合并文件与改动前逐字节相同。
+            ('level_frame',
+             os.path.join(rm_nav_bringup_dir, 'config', 'nav2_params_sim_level_frame.yaml'),
+             lambda ctx: _level_frame(ctx) == 'odom_level',
+             # ★ 2026-10-31 修正：局部代价图/behavior 的 global_frame 用 **odom**，不用 odom_level。
+             #   原因（实测）：odom_level 只存在于 map→odom→odom_level 链上；nav2 的 costmap TF
+             #   缓存里 map→odom_level 会卡在某个时刻不动（实测卡在 7.65 s），于是 controller
+             #   每 30 ms 刷 "Transform data too old when converting from map to odom_level"、
+             #   局部代价图不可用 ⇒ 车不动、全局路径在 RViz 里看着"固定不动"。
+             #   odom→base_link 是 LIO 直发（50 Hz）⇒ 不经过 map，链短且稳。
+             # ★ 2026-10-31 根治：局部代价图/behavior 的 global_frame 直接用 **map**。
+             #   根因（读 nav2 源码确认，nav2_controller/src/controller_server.cpp::isGoalReached）：
+             #     end_pose_（路径末点，frame=map）经 nav_2d_utils::transformPose 转到
+             #     **costmap 的 global_frame**；该函数失败时**返回值被忽略**，
+             #     transformed_end_pose 保持默认 (0,0)——于是 goal checker 拿车去跟 (0,0) 比，
+             #     任何目标都"瞬间 Reached"（容差 0.25/0.05 都一样）。
+             #     transformPose 的第一行：in_pose.frame_id == 目标 frame ⇒ 直接拷贝、不做 TF。
+             #   ⇒ 把局部帧设成 map，这条转换就**短路成功**，end_pose 正确。
+             #   代价图自身的 map→base_link_fake 由 map→odom(gicp) + odom→odom_level(静态)
+             #   + LIO 的 odom_level→base_link 组成，都是健康的 50 Hz TF。
+             # ★ 2026-11-02：这两个键绑到 `_LocalFrame()`（= `local_frame`，默认 map）
+             #   ⇒ 仍然只改这两个叶子键、仍然复用 install 里已存在的覆盖层，不需要新增文件。
+             (('local_costmap.local_costmap.ros__parameters.global_frame', _LocalFrame()),
+              ('behavior_server.ros__parameters.global_frame', _LocalFrame()))),
+        ))
+    nav2_params_launch_args = {
+        'params_file': nav2_base_params_for_slot,           # 公共段（base；robot11 时 = 合并后）
+        'params_file_planner': nav2_params_file_dir[1],     # planner_server 槽
+        'params_file_controller': nav2_params_file_dir[2],  # controller_server 槽
+    }
+
+    return (nav2_map_dir, empty_map_dir, nav2_params_dir, nav2_params_file_dir,
+            nav2_base_params_for_slot, nav2_params_launch_args)
+
+
+def _slam_toolbox_dirs(rm_nav_bringup_dir):
+    """slam_toolbox 的地图名/定位参数文件/建图参数文件（唯一真源）。"""
+    world = LaunchConfiguration('world')
+    slam_toolbox_map_dir = PathJoinSubstitution([rm_nav_bringup_dir, 'map', world])
+    # slam_toolbox 已源码化，参数回归其自身 config/（R1）
+    slam_toolbox_localization_file_dir = os.path.join(get_package_share_directory('slam_toolbox'), 'config', 'mapper_params_localization_sim.yaml')
+    slam_toolbox_mapping_file_dir = os.path.join(get_package_share_directory('slam_toolbox'), 'config', 'mapper_params_online_async_sim.yaml')
+
+    return slam_toolbox_map_dir, slam_toolbox_localization_file_dir, slam_toolbox_mapping_file_dir
+
+
+def _localization_param_files(rm_nav_bringup_dir, nav2_params_dir):
+    """定位槽位（AMCL/Beluga/Cartographer/ICP 族/scan_context）的资产与参数文件。
+
+    返回 `(beluga_params_file_dir, amcl_init_x, amcl_init_y, carto_pbstream_dir,
+    icp_pcd_dir, fastlio_pcd_out, icp_registration_params_dir,
+    gicp_registration_params_dir, sc_relocalizer_params)`。
+    """
+    world = LaunchConfiguration('world')
+    beluga_params_file_dir = os.path.join(nav2_params_dir, 'nav2_params_sim_beluga.yaml')
+    # ⚠️ 旧的 nav2_params_sim_<nav>[_smac2d].yaml（8 份 full copy）**已废弃**：本 launch 不再引用它们，
+    #   文件保留只为「参考 / 回滚」（等价性已逐键核实：8/8 组合 0 处差异，见 docs §J）。
+    # AMCL 初值（map 系，米/弧度）：sim 出生点固定，按 world 自动注入，省掉手动发 /initialpose。
+    # 依据（用场地 STL 世界包围盒 vs pgm 已知区域比对得出，见 docs/smoke_test_runbook.md §0.5）：
+    #   RMUC / RMUL 的 pgm 是 sim 建图导出 → map 原点 = 机器人出生点 → (0, 0, 0)
+    #   RMUL2026 的 pgm 是场地几何生成     → map 系 = world 系     → (4.3, 3.35, 0)
+    # ★ 2026-09-23：RMUL2026 的 pgm 已换成 **cartographer 新建的图**（见 docs/mapping/README.md
+    #   "本次落盘记录"）。cartographer 的 map 系 = **出生点相对系**（新 yaml origin ≈[-2.2,-3.15]，
+    #   与旧世界系图差 ≈(4.3,3.35)）⇒ 新图下出生点在 map 里的坐标就是 (0,0,0)。
+    #   ⚠️ 若把旧图放回（map/RMUL2026_world_backup.*），这两个值要改回 4.3 / 3.35。
+    # ★ 2026-10-05 新增 world:=RMUC2026：它的 map/PCD 是**按出生点相对系**生成的
+    #   （pgm origin = [场地左下角 - 出生点] = [-25.925, -9.425]，出生点在 map 里就是原点）
+    #   ⇒ 与 RMUL2026 同一口径：0.0 / 0.0。依据见 docs/worlds.md §3~§4。
+    amcl_init_x = PythonExpression([
+        "{'RMUC': 0.0, 'RMUL': 0.0, 'RMUL2026': 0.0, 'RMUC2026': 0.0,"
+        " 'RMUC2027': 0.0, 'RMUL2027': 0.0}['",
+        LaunchConfiguration('world'), "']"])
+    amcl_init_y = PythonExpression([
+        "{'RMUC': 0.0, 'RMUL': 0.0, 'RMUL2026': 0.0, 'RMUC2026': 0.0,"
+        " 'RMUC2027': 0.0, 'RMUL2027': 0.0}['",
+        LaunchConfiguration('world'), "']"])
+    ################################### navigation2 parameters end ####################################
+
+    # cartographer 纯定位的资产：map/<world>.pbstream（由 cartsographer 建图 + write_state 生成）
+    carto_pbstream_dir = PathJoinSubstitution([rm_nav_bringup_dir, 'map', world]), ".pbstream"
+
+    ################################ icp_registration parameters start ################################
+    icp_pcd_dir = PathJoinSubstitution([rm_nav_bringup_dir, 'PCD', world]), ".pcd"
+    # FAST-LIO 的 pcd 落盘路径（/map_save 服务写入），与 ICP 的底图同一路径 → 建图产物直接可被复用
+    fastlio_pcd_out = PathJoinSubstitution([
+        rm_nav_bringup_dir, 'PCD',
+        PythonExpression(["'", LaunchConfiguration('world'), "' + '.pcd'"])])
+    # 参数已回归 icp_registration 包自身 config/（R1），经 ament_auto_package INSTALL_TO_SHARE 安装
+    # ★ 2026-10-05：与 small_point_lio 同一类修复 —— 惰性解析，缺包不再挡住别的组合（见文件顶部）
+    icp_registration_params_dir = _PackageShareFile(
+        'icp_registration', 'config', 'icp_registration_sim.yaml')
+    # ★ 2026-10-05：新增 localization:=gicp 槽（GICP 精配准）—— 与 icp 槽同一份资产（PCD/<world>.pcd），
+    #   参数回归 gicp_registration 包自身 config/（见 docs/localization_slots.md §1）
+    # ★ 2026-10-05 同日：新增 localization:=small_gicp 槽 —— **与 gicp 槽共用这一份参数文件**，
+    #   唯一差别是 launch 注入 backend='small_gicp'（文件里的默认值仍是 "pcl"）。
+    #   ⇒ 两个槽位各自一行、互不干扰；文件里那个 backend 默认值**不代表推荐哪一个**，
+    #     而是"单独跑本节点 / 不经验收的用法"时的保守默认（依据见
+    #     docs/gicp_backend_small_gicp.md：两个后端是**对等**取舍）。
+    # ★ 2026-10-05：同一类修复 —— 惰性解析，缺包只挡住 localization:=gicp / small_gicp 这两个槽位
+    gicp_registration_params_dir = _PackageShareFile(
+        'gicp_registration', 'config', 'gicp_registration_sim.yaml')
+    # ★ 2026-10-28（契约 §4.16）：global_relocalizer:=scan_context 的参数（同 `_PackageShareFile`
+    #   的惰性原则 —— 不选该槽位就永不 perform；缺包只挡这一条）。
+    sc_relocalizer_params = _PackageShareFile(
+        'scan_context_relocalizer', 'config', 'scan_context_relocalizer_sim.yaml')
+
+    return (beluga_params_file_dir, amcl_init_x, amcl_init_y, carto_pbstream_dir,
+            icp_pcd_dir, fastlio_pcd_out, icp_registration_params_dir,
+            gicp_registration_params_dir, sc_relocalizer_params)
+
+
+def _declare_default_args(defaults):
+    """返回一个 OpaqueFunction：只在上下文**尚未**有这些名字时补 `DeclareLaunchArgument`。
+
+    子 launch 的默认值不写成顶层 DeclareLaunchArgument，是为了让 bringup_sim 的
+    `ros2 launch ... --show-args` 仍然只列出它自己的参数（单一 arg owner）；单独运行子 launch 时
+    这个 OpaqueFunction 会补默认值，从父 launch include 过来时父的参数原样生效。
+    """
+    def _fn(context):
+        return [DeclareLaunchArgument(k, default_value=v)
+                for k, v in defaults.items() if k not in context.launch_configurations]
+    return OpaqueFunction(function=_fn)

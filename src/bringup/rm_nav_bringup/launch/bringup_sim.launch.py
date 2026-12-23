@@ -43,6 +43,7 @@ _MAPPER_PARAMS_BY_WORLD,
 _MountExtrinsic,
 _MountReadout,
 _Nav2ParamsForSlot,
+_nav2_param_subs,
 _perception_param_subs,
 _P2lFrame,
 _PackageShareFile,
@@ -67,6 +68,7 @@ _lio_extrinsic_params,
 _load_map_asset_guard,
 _mapper_resolution,
 _scan_band_layer_active,
+_slam_toolbox_dirs,
 _write_session_state,
 )
 
@@ -108,41 +110,10 @@ def generate_launch_description():
      self_mask_params, near_ground_params) = _perception_param_subs(rm_nav_bringup_dir)
     #################################### FAST_LIO parameters start ####################################
     # 参数已回归 fast_lio 包自身 config/（R1）
-    fastlio_mid360_params = os.path.join(get_package_share_directory('fast_lio'), 'config', 'fastlio_mid360_sim.yaml')
-    fastlio_rviz_cfg_dir = os.path.join(rm_nav_bringup_dir, 'rviz', 'fastlio.rviz')
-    ##################################### FAST_LIO parameters end #####################################
-
-    ################################### POINT_LIO parameters start ####################################
-    # 参数已回归 point_lio 包自身 config/（R1）
-    pointlio_mid360_params = os.path.join(get_package_share_directory('point_lio'), 'config', 'pointlio_mid360_sim.yaml')
-    pointlio_rviz_cfg_dir = os.path.join(rm_nav_bringup_dir, 'rviz', 'pointlio.rviz')
-    #################################### POINT_LIO parameters end #####################################
-
-    ################################# SMALL_POINT_LIO parameters start ###############################
-    # 参数放在 vendored 包自身 config/（与 fastlio/pointlio 同一口径：算法参数随包走）
-    # ★ 2026-10-05：本槽位改读 **mid360_sim_tuned.yaml**（不是 mid360_sim.yaml）。
-    #   原因：mid360_sim.yaml = "仿真输入契约 + 上游默认滤波器参数"，离线重放实测**跟不住**
-    #   （40 s 窗口轨迹 30.2 m，同窗口真值 5.51 m / FAST-LIO 参照 6.22 m）；tuned 版只改 4 个
-    #   滤波器/点云键（space_downsample=false、imu_meas_omg_cov=0.2、velocity_cov=0.3、
-    #   acceleration_cov=50），同一份 bag 上降到 **6.9 m、形状误差 ATE 0.42 m**（FAST-LIO 参照
-    #   7.06 m / ATE 0.59 m）。逐键理由、完整 A/B 表与"能不能用"的诚实结论见 docs/lio_slots.md §5.5~§5.8。
-    #   回退：把下面这行的文件名换回 'mid360_sim.yaml'（一行改动）。
-    # ★ 2026-10-05 修复：路径改为 **惰性解析**（_PackageShareFile）—— 见文件顶部那段说明。
-    #   以前这里是无条件 get_package_share_directory('small_point_lio')，机器上没装这个包时
-    #   连 `lio:=fastlio localization:=amcl` 都起不来（用户实测 PackageNotFoundError）。
-    #   现在只有真选 lio:=small_point_lio 时才会去查包。
-    small_point_lio_params = _PackageShareFile(
-        'small_point_lio', 'config', 'mid360_sim_tuned.yaml')
-    # RViz 直接复用 pointlio 的配置（Fixed Frame = odom，含 TF/Odometry/Path/CloudRegistered 四类显示）
-    # —— 本槽位的话题名与点云语义都相同，不值得为它多维护一份 .rviz。
-    small_point_lio_rviz_cfg_dir = os.path.join(rm_nav_bringup_dir, 'rviz', 'pointlio.rviz')
     ################################## SMALL_POINT_LIO parameters end #################################
 
     ################################## slam_toolbox parameters start ##################################
-    slam_toolbox_map_dir = PathJoinSubstitution([rm_nav_bringup_dir, 'map', world])
-    # slam_toolbox 已源码化，参数回归其自身 config/（R1）
-    slam_toolbox_localization_file_dir = os.path.join(get_package_share_directory('slam_toolbox'), 'config', 'mapper_params_localization_sim.yaml')
-    slam_toolbox_mapping_file_dir = os.path.join(get_package_share_directory('slam_toolbox'), 'config', 'mapper_params_online_async_sim.yaml')
+    _slam_toolbox_map_dir, _slam_toolbox_loc_file_dir, slam_toolbox_mapping_file_dir = _slam_toolbox_dirs(rm_nav_bringup_dir)
     ################################### slam_toolbox parameters end ###################################
 
     ################################### navigation2 parameters start ##################################
@@ -160,157 +131,14 @@ def generate_launch_description():
         description='nav2 用的 2D 先验图 yaml（绝对路径）。留空/不给 = <rm_nav_bringup share>/'
                     'map/<world>.yaml（= 现有行为）。用途：重跑建图后先用新图验一遍，'
                     '对照跑法 `map_yaml:=/abs/new.yaml`，不用覆盖 map/<world>.yaml')
-    nav2_map_dir = LaunchConfiguration('map_yaml')
-    empty_map_dir = os.path.join(rm_nav_bringup_dir, 'map', 'empty_map.yaml')
-    # nav2 参数已回归自研 rm_navigation 包 params/（R1）。
-    # ★ 2026-10-05 params 分层重构（动机/等价性证明见 docs/cod_nav_2026_migration_worksheet.md §J）：
-    #   以前 = 「一个组合一份 full copy」（4 nav × 2 planner = 8 份，每份 ~400 行），
-    #   代价是改一个公共参数要改 N 份、少一个组合文件就起不来。
-    #   现在 = 公共段 + 两个正交槽位，**三份文件按顺序**（base → planner 槽 → controller 槽）传给同一个 nav2 节点：
-    #     nav2_params_sim_base.yaml                公共段（除 planner_server / controller_server 外的全部段）
-    #     nav2_params_sim_planner_<planner>.yaml   planner_server 段（planner:=navfn | smac2d，默认 navfn）
-    #     nav2_params_sim_controller_<nav>.yaml    controller_server 段（nav:=rpp | dwb | teb | mppi，默认 rpp）
-    #   ROS 2 的 parameters= 支持多份 YAML **按参数逐键**叠加（同名参数后写覆盖，同一段里没写的键仍来自前一份文件），
-    #   每个节点只读自己名字那一段 ⇒ 三段互不冲突。加新规划器/控制器 = 只加一个槽位文件 + 这里一个 choices。
-    nav2_params_dir = os.path.join(get_package_share_directory('rm_navigation'), 'params')
-    # ⚠️ 这个 list 不能直接塞进 launch_arguments：launch 会把 list 里的 substitution 逐个 perform 后
-    #   **拼接成一个字符串**（normalize_to_list_of_substitutions + perform_substitutions）
-    #   ⇒ 传下去会变成 "…base.yaml…planner…yaml…controller…yaml" 三串相连的假路径。
-    #   所以按槽位拆成三个入参（params_file / params_file_planner / params_file_controller）。
-    nav2_params_file_dir = [
-        PathJoinSubstitution([nav2_params_dir, 'nav2_params_sim_base.yaml']),
-        PathJoinSubstitution([nav2_params_dir, PythonExpression([
-            "'nav2_params_sim_planner_' + '", LaunchConfiguration('planner'), "' + '.yaml'"])]),
-        PathJoinSubstitution([nav2_params_dir, PythonExpression([
-            "'nav2_params_sim_controller_' + '", LaunchConfiguration('nav'), "' + '.yaml'"])]),
-    ]
-    # 逐槽位传参（老的入参名 params_file 保留 = 公共段 ⇒ 单文件用法仍然可用）
-    # ★ 2026-10-07 Phase 3：公共段按槽位走一遍**深合并**（一个覆盖层都不命中时原样返回同一份
-    #   base ⇒ 默认槽位逐字节不变）。
-    #   · robot:=robot11            → 覆盖层只含代价图几何键（足印内切 0.300 / 外接 0.3565）——
-    #     rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml
-    #     （文件头与 docs/robot_models.md §11.6/§11.9）。
-    #   · global_obstacle:=scan     → 覆盖层只含**全局 2D scan 层的 min_obstacle_height**（−1.0）——
-    #     rm_nav_bringup/config/nav2_params_sim_global_scan_obstacle.yaml。
-    #     为什么必须有这一层：扫描面在 map 帧里的 z ≈ −0.18 m，被 nav2 的 z 闸**静默**全丢
-    #     ⇒ 全局图恒等于 static+inflation（根因/实测见 docs/frame_contract_v3_measurements.md §15）。
-    #     默认 `global_obstacle:=stvl` 不命中 ⇒ 参数文件逐字节不变。
-    #   · scan_band_min != 0.0 + 局部 2D scan 源
-    #                               → 覆盖层只含**局部 2D scan 层的两个 min_obstacle_height**（默认
-    #     −0.05，值由 launch 参数绑定）—— rm_nav_bringup/config/nav2_params_sim_local_scan_band.yaml。
-    #     为什么必须有这一层：§25 的 hybrid 最低波束端点只有 +0.007 m（LIO z 漂移 −0.065…−0.077），
-    #     7 mm 余量太薄；−0.05 给 57 mm。回滚 `scan_band_min:=0.0` ⇒ 不命中、逐字节回到改动前。
-    #     **只写 local_costmap**：STVL 的 3D 带与全局 −1.0 覆盖一个字节都不动（§26）。
-    nav2_base_params_for_slot = _Nav2ParamsForSlot(
-        os.path.join(nav2_params_dir, 'nav2_params_sim_base.yaml'),
-        layers=(
-            ('robot11',
-             os.path.join(rm_nav_bringup_dir, 'config', 'nav2_params_sim_robot11_costmap.yaml'),
-             lambda ctx: _Nav2ParamsForSlot._cfg(ctx, 'robot') == 'robot11'),
-            ('global_scan',
-             os.path.join(rm_nav_bringup_dir, 'config',
-                          'nav2_params_sim_global_scan_obstacle.yaml'),
-             lambda ctx: _Nav2ParamsForSlot._cfg(ctx, 'global_obstacle') == 'scan'),
-            ('local_scan_band',
-             os.path.join(rm_nav_bringup_dir, 'config',
-                          'nav2_params_sim_local_scan_band.yaml'),
-             _scan_band_layer_active,
-             # 覆盖文件里的 −0.05 只是默认值/文档；真值来自 launch 参数（`0.0` 时整层不命中）。
-             (('local_costmap.local_costmap.ros__parameters.obstacle_layer.min_obstacle_height',
-               LaunchConfiguration('scan_band_min')),
-              ('local_costmap.local_costmap.ros__parameters.obstacle_layer.scan.min_obstacle_height',
-               LaunchConfiguration('scan_band_min')))),
-            # ★ 2026-10-21（契约 §4.11/§4.14）：局部帧由 `gravity` 派生（tf ⇒ odom_level；
-            #   base|lio|raw ⇒ odom）。只改**两个叶子键**：local_costmap.global_frame 与
-            #   behavior_server.global_frame（后者吃的就是这张局部代价图）。全局仍是 map、
-            #   stvl 的全局 profile 与 global_obstacle:=scan 的 −1.0 覆盖层**一个字节都不动**。
-            #   非 tf 档 ⇒ 本层 predicate 为假 ⇒ 合并文件与改动前逐字节相同。
-            ('level_frame',
-             os.path.join(rm_nav_bringup_dir, 'config', 'nav2_params_sim_level_frame.yaml'),
-             lambda ctx: _level_frame(ctx) == 'odom_level',
-             # ★ 2026-10-31 修正：局部代价图/behavior 的 global_frame 用 **odom**，不用 odom_level。
-             #   原因（实测）：odom_level 只存在于 map→odom→odom_level 链上；nav2 的 costmap TF
-             #   缓存里 map→odom_level 会卡在某个时刻不动（实测卡在 7.65 s），于是 controller
-             #   每 30 ms 刷 "Transform data too old when converting from map to odom_level"、
-             #   局部代价图不可用 ⇒ 车不动、全局路径在 RViz 里看着"固定不动"。
-             #   odom→base_link 是 LIO 直发（50 Hz）⇒ 不经过 map，链短且稳。
-             # ★ 2026-10-31 根治：局部代价图/behavior 的 global_frame 直接用 **map**。
-             #   根因（读 nav2 源码确认，nav2_controller/src/controller_server.cpp::isGoalReached）：
-             #     end_pose_（路径末点，frame=map）经 nav_2d_utils::transformPose 转到
-             #     **costmap 的 global_frame**；该函数失败时**返回值被忽略**，
-             #     transformed_end_pose 保持默认 (0,0)——于是 goal checker 拿车去跟 (0,0) 比，
-             #     任何目标都"瞬间 Reached"（容差 0.25/0.05 都一样）。
-             #     transformPose 的第一行：in_pose.frame_id == 目标 frame ⇒ 直接拷贝、不做 TF。
-             #   ⇒ 把局部帧设成 map，这条转换就**短路成功**，end_pose 正确。
-             #   代价图自身的 map→base_link_fake 由 map→odom(gicp) + odom→odom_level(静态)
-             #   + LIO 的 odom_level→base_link 组成，都是健康的 50 Hz TF。
-             # ★ 2026-11-02：这两个键绑到 `_LocalFrame()`（= `local_frame`，默认 map）
-             #   ⇒ 仍然只改这两个叶子键、仍然复用 install 里已存在的覆盖层，不需要新增文件。
-             (('local_costmap.local_costmap.ros__parameters.global_frame', _LocalFrame()),
-              ('behavior_server.ros__parameters.global_frame', _LocalFrame()))),
-        ))
-    nav2_params_launch_args = {
-        'params_file': nav2_base_params_for_slot,           # 公共段（base；robot11 时 = 合并后）
-        'params_file_planner': nav2_params_file_dir[1],     # planner_server 槽
-        'params_file_controller': nav2_params_file_dir[2],  # controller_server 槽
-    }
+    (nav2_map_dir, empty_map_dir, nav2_params_dir, nav2_params_file_dir,
+     nav2_base_params_for_slot, nav2_params_launch_args) = _nav2_param_subs(rm_nav_bringup_dir)
     # ★ 2026-10-05：localization:=beluga 槽（beluga_amcl，AMCL 的现代实现，Apache-2.0）。
     #   位置选择：**兄弟参数文件**而不是复用 base 的 amcl 段 —— 两者参数集不是超集关系
     #   （nav2 有 do_beamskip/beam_skip_*/save_pose_rate/initial_pose.z；beluga 有
     #    initial_pose.covariance_*/spatial_resolution_*/model_unknown_space 等），
     #   ROS 2 对未声明的键是**静默忽略** ⇒ 复用会同时留下无效键与缺失键。
     #   逐键映射表见 docs/localization_slots.md §1.2。
-    beluga_params_file_dir = os.path.join(nav2_params_dir, 'nav2_params_sim_beluga.yaml')
-    # ⚠️ 旧的 nav2_params_sim_<nav>[_smac2d].yaml（8 份 full copy）**已废弃**：本 launch 不再引用它们，
-    #   文件保留只为「参考 / 回滚」（等价性已逐键核实：8/8 组合 0 处差异，见 docs §J）。
-    # AMCL 初值（map 系，米/弧度）：sim 出生点固定，按 world 自动注入，省掉手动发 /initialpose。
-    # 依据（用场地 STL 世界包围盒 vs pgm 已知区域比对得出，见 docs/smoke_test_runbook.md §0.5）：
-    #   RMUC / RMUL 的 pgm 是 sim 建图导出 → map 原点 = 机器人出生点 → (0, 0, 0)
-    #   RMUL2026 的 pgm 是场地几何生成     → map 系 = world 系     → (4.3, 3.35, 0)
-    # ★ 2026-09-23：RMUL2026 的 pgm 已换成 **cartographer 新建的图**（见 docs/mapping/README.md
-    #   "本次落盘记录"）。cartographer 的 map 系 = **出生点相对系**（新 yaml origin ≈[-2.2,-3.15]，
-    #   与旧世界系图差 ≈(4.3,3.35)）⇒ 新图下出生点在 map 里的坐标就是 (0,0,0)。
-    #   ⚠️ 若把旧图放回（map/RMUL2026_world_backup.*），这两个值要改回 4.3 / 3.35。
-    # ★ 2026-10-05 新增 world:=RMUC2026：它的 map/PCD 是**按出生点相对系**生成的
-    #   （pgm origin = [场地左下角 - 出生点] = [-25.925, -9.425]，出生点在 map 里就是原点）
-    #   ⇒ 与 RMUL2026 同一口径：0.0 / 0.0。依据见 docs/worlds.md §3~§4。
-    amcl_init_x = PythonExpression([
-        "{'RMUC': 0.0, 'RMUL': 0.0, 'RMUL2026': 0.0, 'RMUC2026': 0.0,"
-        " 'RMUC2027': 0.0, 'RMUL2027': 0.0}['",
-        LaunchConfiguration('world'), "']"])
-    amcl_init_y = PythonExpression([
-        "{'RMUC': 0.0, 'RMUL': 0.0, 'RMUL2026': 0.0, 'RMUC2026': 0.0,"
-        " 'RMUC2027': 0.0, 'RMUL2027': 0.0}['",
-        LaunchConfiguration('world'), "']"])
-    ################################### navigation2 parameters end ####################################
-
-    # cartographer 纯定位的资产：map/<world>.pbstream（由 cartsographer 建图 + write_state 生成）
-    carto_pbstream_dir = PathJoinSubstitution([rm_nav_bringup_dir, 'map', world]), ".pbstream"
-
-    ################################ icp_registration parameters start ################################
-    icp_pcd_dir = PathJoinSubstitution([rm_nav_bringup_dir, 'PCD', world]), ".pcd"
-    # FAST-LIO 的 pcd 落盘路径（/map_save 服务写入），与 ICP 的底图同一路径 → 建图产物直接可被复用
-    fastlio_pcd_out = PathJoinSubstitution([
-        rm_nav_bringup_dir, 'PCD',
-        PythonExpression(["'", LaunchConfiguration('world'), "' + '.pcd'"])])
-    # 参数已回归 icp_registration 包自身 config/（R1），经 ament_auto_package INSTALL_TO_SHARE 安装
-    # ★ 2026-10-05：与 small_point_lio 同一类修复 —— 惰性解析，缺包不再挡住别的组合（见文件顶部）
-    icp_registration_params_dir = _PackageShareFile(
-        'icp_registration', 'config', 'icp_registration_sim.yaml')
-    # ★ 2026-10-05：新增 localization:=gicp 槽（GICP 精配准）—— 与 icp 槽同一份资产（PCD/<world>.pcd），
-    #   参数回归 gicp_registration 包自身 config/（见 docs/localization_slots.md §1）
-    # ★ 2026-10-05 同日：新增 localization:=small_gicp 槽 —— **与 gicp 槽共用这一份参数文件**，
-    #   唯一差别是 launch 注入 backend='small_gicp'（文件里的默认值仍是 "pcl"）。
-    #   ⇒ 两个槽位各自一行、互不干扰；文件里那个 backend 默认值**不代表推荐哪一个**，
-    #     而是"单独跑本节点 / 不经验收的用法"时的保守默认（依据见
-    #     docs/gicp_backend_small_gicp.md：两个后端是**对等**取舍）。
-    # ★ 2026-10-05：同一类修复 —— 惰性解析，缺包只挡住 localization:=gicp / small_gicp 这两个槽位
-    gicp_registration_params_dir = _PackageShareFile(
-        'gicp_registration', 'config', 'gicp_registration_sim.yaml')
-    # ★ 2026-10-28（契约 §4.16）：global_relocalizer:=scan_context 的参数（同 `_PackageShareFile`
-    #   的惰性原则 —— 不选该槽位就永不 perform；缺包只挡这一条）。
-    sc_relocalizer_params = _PackageShareFile(
-        'scan_context_relocalizer', 'config', 'scan_context_relocalizer_sim.yaml')
     ################################# icp_registration parameters end #################################
 
     # Declare launch options
@@ -419,44 +247,10 @@ def generate_launch_description():
     #   参数：DB 路径按 world 惰性解析（缺文件响亮失败），其余走包内 YAML；
     #   `auto_start_delay_sec` 默认 8 s，等 LIO/TF（与 localization 组 4 s 起、gicp 7 s 起的既有
     #   时序同量级）。
-    sc_relocalizer_node = Node(
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('mode'), "' == 'nav' and '",
-            LaunchConfiguration('global_relocalizer'), "' == 'scan_context' and '",
-            LaunchConfiguration('lio'), "' != 'cartographer'"])),
-        package='scan_context_relocalizer',
-        executable='scan_context_relocalizer_node',
-        name='scan_context_relocalizer',
-        output='screen',
-        parameters=[
-            sc_relocalizer_params,
-            # ★ 2026-11-03：**level_frame 的唯一真源** = `_level_frame()`
-            #   （gravity:=tf ⇒ odom_level；gravity:=lio ⇒ odom）。yaml 里原来写死 odom_level
-            #   ⇒ 在 gravity:=lio 下那个帧不存在（SC 会静默用一个假帧）。参数 last-wins。
-            {'use_sim_time': use_sim_time,
-             'db_path': _WorldScDbFile(),
-             'level_frame': _LevelFrame()},
-        ],
-    )
 
     # ★ 2026-11-03：**水平帧回读断言**（scan_context 槽）—— 读回节点**生效的** `level_frame`，
     #   与 `_LevelFrame()`（launch 派生值）比对；不一致/未设置 ⇒ ERROR + exit 1。
     #   为什么需要：写死 odom_level 在 `gravity:=lio` 下是**静默失败**（节点照跑、用错帧）。
-    sc_level_frame_receipt = Node(
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('mode'), "' == 'nav' and '",
-            LaunchConfiguration('global_relocalizer'), "' == 'scan_context' and '",
-            LaunchConfiguration('lio'), "' != 'cartographer'"])),
-        package='rm_utils',
-        executable='level_frame_receipt.py',
-        name='level_frame_receipt_sc',
-        output='screen',
-        parameters=[{'target_node': '/scan_context_relocalizer',
-                     'param': 'level_frame',
-                     'expected': _LevelFrame(),
-                     'timeout_s': 90.0,
-                     'strict': True}],
-    )
 
     declare_world_cmd = DeclareLaunchArgument(
         'world',
@@ -1009,15 +803,6 @@ def generate_launch_description():
 
     # ★ 2026-11-03：LIO-SAM 入口（只在 lio_sam:=True 时执行）。
     #   路径惰性解析：没装 lio_sam 包时，只有真的传 lio_sam:=True 才会报错。
-    start_lio_sam = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            [_PackageShareFile('lio_sam', 'launch', 'sim.launch.py')]),
-        launch_arguments={
-            'start_delay': LaunchConfiguration('lio_sam_start_delay'),
-            'rviz': LaunchConfiguration('lio_sam_rviz'),
-        }.items(),
-        condition=IfCondition(LaunchConfiguration('lio_sam')),
-    )
 
     # ★ 2026-12-23：感知节点挪到 perception.launch.py（本文件只做编排）。
     # ★ 2026-11-06：T-DT 规划器的动态障碍 Mask 生产者（planner:=tdt 时自动启动）
@@ -1088,225 +873,6 @@ def generate_launch_description():
         }.items(),
     )
 
-    bringup_LIO_group = GroupAction([
-        GroupAction(
-            condition = LaunchConfigurationEquals('lio', 'fastlio'),
-            actions=[
-            Node(
-                package='fast_lio',
-                executable='fastlio_mapping',
-                parameters=[
-                    fastlio_mid360_params,
-                    # ★ 2026-09-24 修复：原来键名漏了引号（{use_sim_time: use_sim_time}）⇒ 这个参数
-                    #   根本没传到节点（实测 /laser_mapping use_sim_time=False，而全栈其它节点都是 True）。
-                    {'use_sim_time': use_sim_time},
-                    {'runtime_pos_log_enable': False},
-                    # ★ 2026-10-21（契约 §4.12）：**LIO 外参从 URDF 解析**（点云水平、IMU 斜装）
-                    #   ⇒ robot11 的 extrinsic_R = Rx(+30°)、extrinsic_T = [0,0,0.05]（不变）；
-                    #   非斜装槽位解析出来就是单位阵/同一平移 ⇒ 与配置里的默认值逐位相同。
-                    # ★ 2026-10-27（契约 §4.12.5）：键名**由 `_LIO_EXTRINSIC_KEYS` 决定**。
-                    #   FAST_LIO 只读 `mapping.extrinsic_T/R`（laserMapping.cpp:834–835/870–871）；
-                    #   原来这里传的是顶层 `extrinsic_T/R` = **死键**（节点一个都没读到）。
-                    _lio_extrinsic_params('fastlio'),
-                    # 装配级：pcd 落盘路径按 world 自动指向 PCD/<world>.pcd
-                    # （= icp_registration 的底图路径，建图产物直接可被重定位复用）。
-                    # FAST-LIO 只在 /map_save 服务被调用时写这个文件，启动不加载它，所以不会"接着旧图建"。
-                    {'map_file_path': fastlio_pcd_out}
-                ],
-                output='screen',
-                # T2：统一里程计话题为 /odom（源话题 /Odometry）
-                remappings=[('/Odometry', '/odom')],
-                # 添加额外的参数以避免崩溃
-                arguments=['--ros-args', '--log-level', 'info']
-            ),
-            # ★ 2026-10-27（契约 §4.12.5）：**运行期断言** —— 读回这个节点**生效的**
-            #   `mapping.extrinsic_T/R`，与上面同一份 URDF 解析值比较；不一致/死键 ⇒
-            #   ERROR + exit 1（以后键名再写错，不会再"照跑但 R=I"）。
-            Node(
-                package='rm_utils',
-                executable='lio_extrinsic_receipt.py',
-                name='lio_extrinsic_receipt',
-                output='screen',
-                parameters=[_lio_extrinsic_check_params('fastlio')],
-            ),
-            Node(
-                package='rviz2',
-                executable='rviz2',
-                # ★ 2026-10-21（§4.11）：固定帧跟 level_frame（默认 odom_level=重力对齐的 LIO 世界）。
-                #   两档的 .rviz 文件**不改**（`-f` 覆盖它；回滚档给的就是文件里原本的 odom）。
-                arguments=['-d', fastlio_rviz_cfg_dir, '-f', _LocalFrame()],
-                condition = IfCondition(use_lio_rviz),
-            ),
-        ]),
-
-        GroupAction(
-            condition = LaunchConfigurationEquals('lio', 'pointlio'),
-            actions=[
-            Node(
-                package='point_lio',
-                executable='pointlio_mapping',
-                name='laserMapping',
-                output='screen',
-                parameters=[
-                    pointlio_mid360_params,
-                    # 算法调参键已并入 pointlio_mid360_sim.yaml（R1），此处仅留装配级 use_sim_time
-                    # ★ 2026-10-21（契约 §4.12）：LIO 外参从 URDF 解析（同 fastlio 那条注释）
-                    # ★ 2026-10-27（契约 §4.12.5）：point_lio 也只读 `mapping.extrinsic_T/R`
-                    #   （parameters.cpp:179–183）；原来传的顶层键是**死键** ⇒ 运行期
-                    #   `mapping.extrinsic_R = I`（measurements §34.3#4），robot11 的 +30° 丢失。
-                    {'use_sim_time': use_sim_time, **_lio_extrinsic_params('pointlio')}
-                ],
-                # T2：统一里程计话题为 /odom（源话题 aft_mapped_to_init）
-                remappings=[('/aft_mapped_to_init', '/odom'), ('aft_mapped_to_init', '/odom')],
-            ),
-            # ★ 2026-10-27（契约 §4.12.5）：运行期断言（读回 `/laserMapping` 生效的
-            #   `mapping.extrinsic_T/R`，与 URDF 解析值比对；不一致/死键 ⇒ ERROR + exit 1）。
-            Node(
-                package='rm_utils',
-                executable='lio_extrinsic_receipt.py',
-                name='lio_extrinsic_receipt',
-                output='screen',
-                parameters=[_lio_extrinsic_check_params('pointlio')],
-            ),
-            Node(
-                package='rviz2',
-                executable='rviz2',
-                # ★ 2026-10-21（§4.11）：固定帧跟 level_frame（默认 odom_level=重力对齐的 LIO 世界）。
-                #   两档的 .rviz 文件**不改**（`-f` 覆盖它；回滚档给的就是文件里原本的 odom）。
-                arguments=['-d', pointlio_rviz_cfg_dir, '-f', _LevelFrame()],
-                condition = IfCondition(use_lio_rviz),
-            )
-        ]),
-
-        # ===== lio:=small_point_lio（vendored Yancey2023/small_point_lio，MIT，pin 688d75c）=====
-        # 与上面两个槽位的**本质区别**：它自己就发 `odom→base_link`（源码硬编码），所以**默认档**
-        # （有效值 off —— 含默认 `auto` + 默认 `lio:=fastlio`；见契约 §4.10）下：
-        #   ① /Odometry → /odom 仍要 remap（统一话题口径）；
-        #   ② **绝不能**再起 lio_tf_adapter（否则 odom→base_link 两个发布者 → 双父边/抖动）；
-        #   ③ 它不认 camera_init/body ⇒ T1 回退静态桥也要排除它（见下面 icp_frame_bridge_condition）。
-        # 它**需要** base_link→livox_frame 这条静态 TF（源码 lookupTransform(lidar_frame,"base_link")，
-        # 失败就丢帧、连 /Odometry 都不发）—— 仿真里由 robot_state_publisher 从 URDF 提供
-        # （实测 /tf_static 里有 base_link→livox_frame (0.12,0,0.175)，见 docs/lio_slots.md §2）。
-        #
-        # ★★ 2026-10-20（契约 v3 §13 / 选项 U）：**有效值 != off 时换成下面第二个 Node** ——
-        #   同一个可执行文件/节点名，只是参数不同，两个 definition 互斥（照抄本文件
-        #   linefit / p2l 在 robot11_mount:=sensor 上的"两份互斥 Node"写法）：
-        #     publish_tf:=false      ⇒ 它不再发 odom→base_link（那是 adapter 的活，契约 I2）
-        #     odom_convention:=sensor ⇒ /Odometry 发**原始状态 T_ol**（不再是合成 T_ob）
-        #     gravity_align_mode / gravity_align_rpy ⇒ E1 初始化对齐（rpy 由 URDF 自动算）
-        #   ⇒ 配合下面新加的 `lio_tf_adapter_spl_node`，`odom→base_link` 全栈**恰好一个**发布者。
-        #   ⚠️ 为什么不做成"一个 Node + 条件参数字典"：launch 的 parameters 是静态结构，
-        #   给默认路径的节点参数表里多一个键都会让"默认路径逐字节不变"不再可证
-        #   （见 tools/scripts/gzsim/launch_increment_diff.py 的 --strip-conditions 口径）。
-        #
-        # ★★ 2026-10-21（契约 §4.14）：**两份互斥的 Node**（同一个可执行文件/节点名）：
-        #   ① **E1 关档**（gravity:=tf|base|raw）= 统一输出契约**减去 E1 参数**：
-        #      publish_tf:=false + odom_convention:=sensor ⇒ `odom→base_link` 归 adapter
-        #      （父帧 = odom_level（tf）/ odom（base|raw）），本节点一个 gravity_align_* 键都不多；
-        #   ② **E1 档**（gravity:=lio）= ① + E1/E1b 参数（publish_tf/sensor 同左）。
-        #   ⇒ "E1 在 tf/base/raw 上不存在"是**可证**的：①的参数表里根本没有那 3 个键。
-        #   ★ 旧的三份（rollback=off+odom、默认=off+odom_level、E1 臂）已收口：raw/base 不再让
-        #     LIO 自己发 `body` 档 TF（那会乘掉 §4.12 的 extrinsic_R，把 30° 倾角吞掉）。
-        GroupAction(
-            condition = LaunchConfigurationEquals('lio', 'small_point_lio'),
-            actions=[
-            # 把**实际加载的参数文件**打进日志（惰性解析 ⇒ 正好在这里才求值）：
-            # 用户不必去猜"launch 到底给我读了 mid360_sim.yaml 还是 tuned 版"，日志里直接有。
-            LogInfo(msg=['lio:=small_point_lio 使用的参数文件 = ', small_point_lio_params]),
-            Node(
-                # ② **E1 关档**（gravity:=tf|base|raw）：off + 任意 level_frame。E1 不参与，只改**输出**：
-                #   publish_tf:=false      ⇒ 本节点不发 odom→base_link（唯一发布者 = adapter）
-                #   odom_convention:=sensor⇒ /Odometry = LIO 原始状态 T_ol（表达在 `odom` = 原始世界）
-                #   gravity_align_h        ⇒ **只作诊断**（初始化地面 vs URDF h ⇒ 响亮 WARN）
-                #   init_settle_hold / init_map_extrinsic ⇒ 硬编码（不等落定 + 初始化地图含 t_IL）
-                # ⇒ 配合 `lio_tf_adapter_spl_node`（父帧 = _LevelFrame()：tf ⇒ odom_level，
-                #   base|raw ⇒ odom）+（tf 时）`odom_level_tf` 静态边。
-                #   ★ 为什么 base/raw 也必须走 adapter：§4.12 之后点云在水平的 livox_frame、
-                #   倾角在 extrinsic_R；LIO 自己的 `body` 档 TF 不乘 extrinsic_R ⇒ 它会发布
-                #   一个**水平**的 base_link（= 把 30° 倾角吞掉，raw 就不"raw"了，§25 的
-                #   43.7% 半盲也复现不出来）。adapter 用同一份 URDF 外参合成 ⇒ base_link
-                #   在 odom 里真的斜 30°（raw）或由 odom_level 摆正（tf）。
-                #   **没有任何 gravity_align_* 键**（E1 关）。
-                condition = IfCondition(PythonExpression([
-                    "'", _GravityAlignEffectiveMode(), "' == 'off'"])),
-                package='small_point_lio',
-                executable='small_point_lio_node',
-                name='small_point_lio',
-                output='screen',
-                parameters=[
-                    small_point_lio_params,
-                    {'use_sim_time': use_sim_time,
-                     'publish_tf': False,
-                     'odom_convention': 'sensor',
-                     # ★ 2026-10-21（契约 §4.12）：外参从 URDF 解析（点云水平、IMU 斜装）
-                     # ★ 2026-10-27（§4.12.5）：SPL 读的是**顶层** `extrinsic_T/R`
-                     #   （small_point_lio/parameters.cpp:110–116）⇒ 键名仍走同一张表。
-                     **_lio_extrinsic_params('small_point_lio'),
-                     # ★★ 2026-10-21（契约 §4.14）：初始化行为**硬编码**（删除了两个 launch 参数）：
-                     #   · 不等落定（出生即落定；§32.8 证明门本来就不推迟任何一帧）；
-                     #   · 初始化地图一律 `R_IL·p + t_IL`（§30 的根因之一；R_IL=I 时等价于 p+t_IL）；
-                     #   · gravity_align_h 只作诊断（第一帧地面 vs URDF h >3 cm ⇒ 响亮 WARN）。
-                     'init_settle_hold': 0.0,
-                     'init_map_extrinsic': True,
-                     'gravity_align_h': [_GravityAlignH()]},
-                ],
-                remappings=[('/Odometry', '/odom')],
-            ),
-            Node(
-                # 统一输出契约档（**有效值** ∈ urdf|imu|hybrid；默认 auto + small_point_lio
-                # ⇒ hybrid，也走这一份）。
-                # 参数含义见 src/localization/rm_localization/small_point_lio/src/small_point_lio_node.cpp 的
-                # "统一输出契约"注释块；两个发布参数默认值 = 现状，所以只有这一档显式传。
-                condition = IfCondition(PythonExpression([
-                    "'", _GravityAlignEffectiveMode(), "' != 'off'"])),
-                package='small_point_lio',
-                executable='small_point_lio_node',
-                name='small_point_lio',
-                output='screen',
-                parameters=[
-                    small_point_lio_params,
-                    {'use_sim_time': use_sim_time,
-                     # ★ 2026-10-21（契约 §4.12）：外参从 URDF 解析（点云水平、IMU 斜装）
-                     # ★ 2026-10-27（§4.12.5）：顶层键（与上面那份同一张表）。
-                     **_lio_extrinsic_params('small_point_lio'),
-                     # ① 本节点不再发 odom→base_link（唯一发布者 = lio_tf_adapter，契约 I2）
-                     'publish_tf': False,
-                     # ② /Odometry 改发 LIO 原始状态 T_ol（frame_id=odom、child_frame_id=livox_frame）
-                     'odom_convention': 'sensor',
-                     # ③ E1：初始化时把 URDF 的安装倾角吸收进 odom
-                     # ★ 2026-10-20：传**有效档**（auto 已解析；节点永远看不到 auto）
-                     'gravity_align_mode': _GravityAlignEffectiveMode(),
-                     'gravity_align_rpy': [_GravityAlignRpy()],
-                     # ④ E1b：z 原点（契约 v3 §4.3）。`ground` ⇒ odom 的 z=0 = 初始化时刻的地面，
-                     #   h 由 _gravity_align_h() 从 URDF 算（不手填）；`sensor` = 旧行为（回退用）。
-                     #   ★ 2026-10-21（§4.14）：z 原点固定 `ground`（旧参数已删除）。
-                     'gravity_align_z_origin': 'ground',
-                     'gravity_align_h': [_GravityAlignH()],
-                     # 初始化行为同样硬编码（不等落定 + 初始化地图含 t_IL）
-                     'init_settle_hold': 0.0,
-                     'init_map_extrinsic': True},
-                ],
-                remappings=[('/Odometry', '/odom')],
-            ),
-            # ★ 2026-10-27（契约 §4.12.5）：运行期断言（读回 `/small_point_lio` 生效的
-            #   **顶层** `extrinsic_T/R`；两份互斥 Node 同名 ⇒ 这里只会看到一个）。
-            Node(
-                package='rm_utils',
-                executable='lio_extrinsic_receipt.py',
-                name='lio_extrinsic_receipt',
-                output='screen',
-                parameters=[_lio_extrinsic_check_params('small_point_lio')],
-            ),
-            Node(
-                package='rviz2',
-                executable='rviz2',
-                # ★ 2026-10-21（§4.11）：固定帧跟 level_frame（默认 odom_level=重力对齐的 LIO 世界）。
-                #   两档的 .rviz 文件**不改**（`-f` 覆盖它；回滚档给的就是文件里原本的 odom）。
-                arguments=['-d', small_point_lio_rviz_cfg_dir, '-f', _LevelFrame()],
-                condition = IfCondition(use_lio_rviz),
-            ),
-        ])
-    ])
 
     # ===== lio:=cartographer（全包形态）=====
     # cartographer 同时发 odom→base_link 与 map→odom（见 configuration_files/cartographer_lio*.lua），
@@ -1318,214 +884,6 @@ def generate_launch_description():
     carto_as_lio_nav_condition = IfCondition(PythonExpression(
         carto_as_lio + [" and '", LaunchConfiguration('mode'), "' == 'nav'"]))
 
-    start_localization_group = GroupAction(
-        condition = LaunchConfigurationEquals('mode', 'nav'),
-        actions=[
-            Node(
-                condition = IfCondition(PythonExpression([
-                    "'", LaunchConfiguration('localization'), "' == 'slam_toolbox' and '",
-                    LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                package='slam_toolbox',
-                executable='localization_slam_toolbox_node',
-                name='slam_toolbox',
-                parameters=[
-                    slam_toolbox_localization_file_dir,
-                    {'use_sim_time': use_sim_time,
-                    'map_file_name': slam_toolbox_map_dir,
-                    'map_start_pose': [0.0, 0.0, 0.0]}
-                ],
-            ),
-
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(os.path.join(navigation2_launch_dir,'localization_amcl_launch.py')),
-                condition = IfCondition(PythonExpression([
-                    "'", LaunchConfiguration('localization'), "' == 'amcl' and '",
-                    LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                # amcl_launch 现在同时启动 map_server + amcl（同一个 lifecycle_manager），故需传入地图
-                launch_arguments = {
-                    'use_sim_time': use_sim_time,
-                    'map': nav2_map_dir,
-                    **nav2_params_launch_args,
-                    'initial_pose_x': amcl_init_x,
-                    'initial_pose_y': amcl_init_y,
-                    'initial_pose_z': '0.0',
-                    'initial_pose_yaw': '0.0'}.items()
-            ),
-
-            # ★ 2026-10-05：localization:=beluga —— beluga_amcl（Ekumen-OS/beluga，Apache-2.0）。
-            #   与 amcl 槽**同形态**：本 include 自己起 map_server + 定位节点 + lifecycle_manager
-            #   （node_names = ['map_server','amcl']）⇒ 「map_server 照常在跑」这条契约与 amcl 一致，
-            #   因此下面那条独立 map_server include 必须把 beluga 也排除掉（否则 /map 两个发布者）。
-            #   只发 map→odom；/scan 是 BEST_EFFORT（beluga 内部用 SensorDataQoS 订阅）。
-            #   参数文件 = 兄弟文件 nav2_params_sim_beluga.yaml（映射表见 docs/localization_slots.md §1.2）。
-            #   ⚠️ 不给 initial_pose_z：beluga 的 2D 节点没有这个键（nav2_amcl 才有）。
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(os.path.join(navigation2_launch_dir, 'localization_beluga_launch.py')),
-                condition = IfCondition(PythonExpression([
-                    "'", LaunchConfiguration('localization'), "' == 'beluga' and '",
-                    LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                launch_arguments = {
-                    'use_sim_time': use_sim_time,
-                    'map': nav2_map_dir,
-                    **nav2_params_launch_args,
-                    'beluga_params_file': beluga_params_file_dir,
-                    'initial_pose_x': amcl_init_x,
-                    'initial_pose_y': amcl_init_y,
-                    'initial_pose_yaw': '0.0'}.items()
-            ),
-
-            # localization:=cartographer —— 纯定位（加载 .pbstream，frozen state）
-            # 与本工程契约一致：只发 map→odom（lua 里 published_frame="odom" + provide_odom_frame=false），
-            # odom→base_link 仍由 LIO 提供。栅格发到 /cartographer_map，把 /map 让给 map_server 的先验图，
-            # 避免 /map 双发布者（map_server 的启动条件见下面那段 Include）。
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(os.path.join(rm_nav_bringup_dir, 'launch', 'cartographer_sim.launch.py')),
-                condition = IfCondition(PythonExpression([
-                    "'", LaunchConfiguration('localization'), "' == 'cartographer' and '",
-                    LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                launch_arguments = {
-                    'configuration_basename': 'cartographer_localization.lua',
-                    'load_state_filename': carto_pbstream_dir,
-                    'load_frozen_state': 'true',
-                    'occupancy_grid_topic': '/cartographer_map'}.items()
-            ),
-
-            # lio:=cartographer（全包形态）+ mode:=nav —— cartographer 自己做纯定位**并且**兼任里程计源。
-            # 与上面那条的区别只有两点：lua 用 cartographer_lio_localization.lua（provide_odom_frame=true），
-            # 且由它自己发 odom→base_link（所以 lio 不能再是 fastlio/pointlio）。
-            # /map 仍由 map_server 发先验图（map_server 的条件只看 localization != amcl/slam_toolbox，
-            # 而本形态要求 localization 留空 → 条件成立，符合预期）。
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(os.path.join(rm_nav_bringup_dir, 'launch', 'cartographer_sim.launch.py')),
-                condition = carto_as_lio_nav_condition,
-                launch_arguments = {
-                    'configuration_basename': 'cartographer_lio_localization.lua',
-                    'load_state_filename': carto_pbstream_dir,
-                    'load_frozen_state': 'true',
-                    'occupancy_grid_topic': '/cartographer_map',
-                    # 全包形态没有 LIO 的 /odom → 用仿真底盘里程计喂 use_odometry（实车换成下位机轮速）
-                    'odom_topic': '/odom_ground_truth'}.items()
-            ),
-
-            TimerAction(
-                period=7.0,
-                actions=[
-                    Node(
-                        condition=IfCondition(PythonExpression([
-                            "'", LaunchConfiguration('localization'), "' == 'icp' and '",
-                            LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                        package='icp_registration',
-                        executable='icp_registration_node',
-                        output='screen',
-                        parameters=[
-                            icp_registration_params_dir,
-                            {'use_sim_time': use_sim_time,
-                                'pcd_path': icp_pcd_dir,
-                                # ★ 2026-11-03：与 SC 同一真源（yaml 里的 odom_level 不再生效）
-                                'ground_filter_frame': _LevelFrame()}
-                        ],
-                        # arguments=['--ros-args', '--log-level', ['icp_registration:=', 'DEBUG']]
-                    ),
-
-                    # localization:=gicp —— GICP 精配准（与 icp 槽同资产、同初值契约、同 IfCondition 形态）。
-                    # 契约：只发 map→odom；**必须有初值**（/initialpose 或 config 里的 initial_pose），
-                    # 否则节点不发 TF 并在日志里每 2 s 说明一次（不会静默发垃圾 TF）。
-                    # 健康信号：/gicp_registration/{fitness_score,converged,pose}（见 docs/localization_slots.md §1）。
-                    Node(
-                        condition=IfCondition(PythonExpression([
-                            "'", LaunchConfiguration('localization'), "' == 'gicp' and '",
-                            LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                        package='gicp_registration',
-                        executable='gicp_registration_node',
-                        output='screen',
-                        parameters=[
-                            gicp_registration_params_dir,
-                            {'use_sim_time': use_sim_time,
-                                'pcd_path': icp_pcd_dir,
-                                # ★ 2026-11-03：与 SC 同一真源（yaml 里的 odom_level 不再生效）
-                                'ground_filter_frame': _LevelFrame()}
-                        ],
-                        # arguments=['--ros-args', '--log-level', ['gicp_registration:=', 'DEBUG']]
-                    ),
-
-                    # localization:=small_gicp —— **与 gicp 槽并列的第三个 ICP 族槽位**：
-                    # 同一个包、同一个节点、同一套 GICP 数学、同一份资产与初值契约，
-                    # 唯一区别是配准后端换成 vendored koide3/small_gicp（MIT，OpenMP 多线程）。
-                    # ★ 槽位用户**不需要**知道这一点：backend 由本分支注入（就在下面那个 dict 里），
-                    #   既不用改 config/gicp_registration_sim.yaml（那里的默认仍是 "pcl"），
-                    #   也不用 -p backend:=small_gicp。选 localization:=small_gicp 就够了。
-                    # ★ 故意不做成"一个槽 + 一个 backend 参数"：体验者要的是"选一个重定位器"，
-                    #   两个实现必须在槽位层面分得清清楚楚（A/B 也各自可复现）。
-                    # 契约与 gicp 槽逐条相同：只发 map→odom；必须有初值（/initialpose 或
-                    #   initial_pose 参数），否则不发 TF 并每 2 s 说明一次。
-                    # 健康信号：/gicp_registration/{fitness_score,converged,pose}
-                    #   （backend=small_gicp 时另加 ~/small_gicp_error，非 m²，别混用）。
-                    Node(
-                        condition=IfCondition(PythonExpression([
-                            "'", LaunchConfiguration('localization'), "' == 'small_gicp' and '",
-                            LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                        package='gicp_registration',
-                        executable='gicp_registration_node',
-                        output='screen',
-                        parameters=[
-                            gicp_registration_params_dir,
-                            {'use_sim_time': use_sim_time,
-                                'pcd_path': icp_pcd_dir,
-                                # ★ 2026-11-03：与 SC 同一真源（yaml 里的 odom_level 不再生效）
-                                'ground_filter_frame': _LevelFrame(),
-                                # ★ 本槽位的全部"实现细节"就在这一行：由 launch 注入，无需人工配置
-                                'backend': 'small_gicp'}
-                        ],
-                    ),
-                ]
-            ),
-
-            # ★ 2026-11-03：水平帧回读断言（ICP 族三个槽位：icp / gicp / small_gicp）。
-            #   读回 `ground_filter_frame` 的**生效值**，与 `_LevelFrame()` 比对。
-            Node(
-                condition=IfCondition(PythonExpression([
-                    "('",
-                    LaunchConfiguration('localization'),
-                    "' == 'icp' or '",
-                    LaunchConfiguration('localization'),
-                    "' == 'gicp' or '",
-                    LaunchConfiguration('localization'),
-                    "' == 'small_gicp') and '",
-                    LaunchConfiguration('lio'), "' != 'cartographer'"])),
-                package='rm_utils',
-                executable='level_frame_receipt.py',
-                name='level_frame_receipt_icp',
-                output='screen',
-                parameters=[{'target_node': '/gicp_registration',
-                             'param': 'ground_filter_frame',
-                             'expected': _LevelFrame(),
-                             'timeout_s': 90.0,
-                             'strict': True}],
-            ),
-
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(os.path.join(navigation2_launch_dir, 'map_server_launch.py')),
-                # 仅 nav 模式 + icp/gicp/small_gicp（或未选重定位）时才单独起 map_server。
-                # amcl / beluga 槽**自带** map_server（与定位节点同一个 lifecycle_manager），
-                # slam_toolbox 自己发 /map ⇒ 这三种都不能再起第二个 map_server（/map 双发布者 +
-                # 同名 lifecycle_manager_localization 冲突 ⇒ map_server 无法激活）。
-                # ⚠️ 三个 ICP 族槽位（icp / gicp / small_gicp）**都**需要这个独立 map_server
-                #   （它们只发 map→odom、不发 /map），因此下面这条排除条件**只排除 amcl/beluga/slam_toolbox**。
-                # ⚠️ 必须带 mode=='nav'：建图模式下 localization 为空，若不判断 mode，
-                # map_server 会把【磁盘上的旧 pgm】发到 /map，与 slam_toolbox/cartographer
-                # 抢同一个话题，导致 map_saver_cli 可能存下旧图（幽灵墙就是这么留下的）。
-                condition = IfCondition(PythonExpression([
-                    "'", LaunchConfiguration('mode'), "' == 'nav' and '",
-                    LaunchConfiguration('localization'), "' != 'slam_toolbox' and '",
-                    LaunchConfiguration('localization'), "' != 'amcl' and '",
-                    LaunchConfiguration('localization'), "' != 'beluga'"])),
-                launch_arguments={
-                    'use_sim_time': use_sim_time,
-                    'map': nav2_map_dir,
-                    **nav2_params_launch_args,
-                    'container_name': 'nav2_container'}.items())
-        ]
-    )
 
     bringup_fake_vel_transform_node = Node(
         package='fake_vel_transform',
@@ -1595,28 +953,6 @@ def generate_launch_description():
     #   而 nav2 的局部代价图用 `odom`（nav2_params_sim_base.yaml:132/547），
     #   全局代价图与 RViz 用 `map`。缺这条边 ⇒ RViz 报 "Frame [map] does not exist"，
     #   全局代价图也拿不到位姿。identity 即可：zlio 的 world_cloud 已经在 map 系。
-    map_to_odom_tf = Node(
-        package='tf2_ros',
-        executable='static_transform_publisher',
-        name='map_to_odom_static_tf',
-        output='screen',
-        # ★★★ 2026-12-23：**只在"没有人发 map→odom"的档位**才起这条静态 identity 桥。
-        #   · 需要它的档：zlio 档（mode=nav、localization=''，本仓 bringup_zlio 走这条）、
-        #     以及 LIO 当绝对定位的回退档（localization=''）；
-        #   · **不需要/会重复**的档：amcl / beluga / slam_toolbox / icp / gicp / small_gicp /
-        #     cartographer（各自发 map→odom）、mapping / slam_nav（在线 SLAM 自己发）。
-        #     之前无条件发布 ⇒ 那些档位 /tf 与 /tf_static 里**同一条边两个发布者**
-        #     （tf2 动态优先，通常无感；但 AMCL 没出 TF 时会被 identity 掩盖成"看起来正常"）。
-        #   · small_point_lio + localization='' 已有专用 tf_bridge_spl_map_to_odom ⇒ 排除。
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('mode'), "' == 'nav' and '",
-            LaunchConfiguration('localization'), "' == '' and '",
-            LaunchConfiguration('lio'), "' != 'small_point_lio'"])),
-        arguments=['--x', '0', '--y', '0', '--z', '0',
-                   '--roll', '0', '--pitch', '0', '--yaw', '0',
-                   '--frame-id', 'map', '--child-frame-id', 'odom'],
-        parameters=[{'use_sim_time': use_sim_time}]
-    )
 
     # ★★★ 2026-11-11：**启动兜底**（不是配置修正，只做事后补齐）。
     #   实测：启动瞬间 CPU 抢满时 lifecycle_manager 会超时，
@@ -1640,28 +976,6 @@ def generate_launch_description():
     # ★★★ 2026-11-11：**zlio 位姿 → odom→base_link TF 适配器**。
     #   zlio 自己发的 `odom → imu` 是悬空边（URDF 里叫 imu_link），
     #   而改它的 body_frame 会让后端点云断流 ⇒ 由我们自己补这条边。
-    zlio_tf_adapter_node = Node(
-        package='rm_zlio_bridge',
-        executable='zlio_tf_adapter',
-        name='zlio_tf_adapter',
-        output='screen',
-        # ★ 2026-11-11：**默认不启动**。zlio 前端自己发 `odom → imu_link`（body_frame=imu_link），
-        #   两个节点同时发同一条边会互相覆盖 ⇒ 只在 zlio 那边出问题时才打开本开关回退。
-        condition=IfCondition(LaunchConfiguration('use_zlio_tf_adapter')),
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'odom_topic': '/localization/odometry',
-            'parent_frame': 'odom',
-            'child_frame': 'base_link',
-            'max_age': 0.5,
-            'publish_rate': 50.0,
-            'flatten_z': True,
-            # ★ 2026-11-18：**TF 时间戳前瞻**（秒）。0 = 严格用 now()，与其它消息同一时间轴；
-            #   0.04 = 历史补丁（nav2 costmap 激活时 `Requested time <now> but latest data at
-            #   <now-Δ>` 的结构性差一拍）。想验证"时间戳是否干净"时用 `tf_stamp_ahead:=0.0` 跑一轮。
-            'stamp_ahead': LaunchConfiguration('tf_stamp_ahead'),
-        }]
-    )
 
     # ★★★ 2026-11-11：速度链路诊断（只订阅、不发布）。每秒一行：
     #   全局期望(轨迹) | 局部期望(MPC) | MPC输出 | 车身命令 | 底盘实测
@@ -1694,25 +1008,6 @@ def generate_launch_description():
     #   （b）补掉 body/imu_link 与 base_link 之间 0.125 m 杆臂；而 small_point_lio 是
     #   **先在节点内部用 TF 把雷达位姿换算到 base_link** 再发 TF 的（small_point_lio_node.cpp:63-76），
     #   杆臂由它自己处理（⚠️ 该换算的写法有瑕疵，见 docs/lio_slots.md §6 第 2 条）。
-    lio_tf_adapter_node = Node(
-        condition = IfCondition(PythonExpression([
-            "'", LaunchConfiguration('lio'), "' != 'none' and '",
-            LaunchConfiguration('lio'), "' != 'cartographer' and '",
-            LaunchConfiguration('lio'), "' != 'small_point_lio' and '",
-            LaunchConfiguration('robot'), "' != 'hzmirm' and '",
-            LaunchConfiguration('robot'), "' != 'robot11'"])),
-        package='lio_tf_adapter',
-        executable='lio_tf_adapter_node',
-        name='lio_tf_adapter',
-        output='screen',
-        parameters=[os.path.join(get_package_share_directory('lio_tf_adapter'), 'config', 'lio_tf_adapter.yaml'),
-                    {'use_sim_time': use_sim_time,
-                     # ★ 2026-10-21（§4.11）：父帧 = level_frame（默认 odom_level；回滚档 = odom，
-                     #   值与该 YAML 的默认值相同 ⇒ 运行期参数 dump 逐字节不变）。
-                     #   输入帧 = 契约的原始世界 `odom`（节点内置常量；父帧 == 输入帧时走直通分支、
-                     #   连 tf2 监听都不建 ⇒ 回滚档 graph/数值不变）。
-                     'odom_frame': _LevelFrame()}]
-    )
 
     # ★ 2026-10-07：robot:=hzmirm 的 lio_tf_adapter —— **同一个包/可执行文件/节点名**，
     #   唯一区别是杆臂补偿量（与上面那条 condition 互斥 ⇒ 永远只有一个在跑、同一时刻只有一个
@@ -1722,23 +1017,6 @@ def generate_launch_description():
     #     hzmirm  ：imu_link = base_link+(0.00, 0, 0.750) ⇒ [ 0.00, 0, -0.750]
     #   不换的后果：base_link 在 odom 里被抬到 z≈0.675（水平直行时 x/y/yaw 不受影响，
     #   但俯仰/侧倾一动就按 0.675 m 的假杆臂放大成 x/y 误差，RViz 里车也悬空）。
-    lio_tf_adapter_hzmirm_node = Node(
-        condition = IfCondition(PythonExpression([
-            "'", LaunchConfiguration('lio'), "' != 'none' and '",
-            LaunchConfiguration('lio'), "' != 'cartographer' and '",
-            LaunchConfiguration('lio'), "' != 'small_point_lio' and '",
-            LaunchConfiguration('robot'), "' == 'hzmirm'"])),
-        package='lio_tf_adapter',
-        executable='lio_tf_adapter_node',
-        name='lio_tf_adapter',
-        output='screen',
-        parameters=[os.path.join(get_package_share_directory('lio_tf_adapter'), 'config', 'lio_tf_adapter.yaml'),
-                    {'use_sim_time': use_sim_time,
-                     'xyz': [0.0, 0.0, -0.75],   # hzmirm 的 imu_link 在 base_link+0,0,0.75
-                     'rpy': [0.0, 0.0, 0.0],
-                     # ★ 2026-10-21（§4.11）：父帧/输入帧（见默认模型那条的同名注释）
-                     'odom_frame': _LevelFrame()}]
-    )
 
     # ★ 2026-10-07：robot:=robot11 的 lio_tf_adapter —— 同包/同可执行文件/同节点名，
     #   唯一区别是杆臂（xyz）**和姿态补偿（rpy）**。与前两条互斥 ⇒ 同一时刻只有一个
@@ -1749,23 +1027,6 @@ def generate_launch_description():
     #   ⇒ LIO 的 body 系 = 斜 30° 的 IMU 系 ⇒ 必须用 rpy 把它转回水平的 base_link。
     #   数值由 _LioAdapterRobot11 从 URDF 几何**算**出来（不是手抄），随 URDF/安装方式变；
     #   用 Substitution 惰性求值（照抄本文件 _PackageShareFile 的设计原则：不选这个槽位零成本）。
-    lio_tf_adapter_robot11_node = Node(
-        condition = IfCondition(PythonExpression([
-            "'", LaunchConfiguration('lio'), "' != 'none' and '",
-            LaunchConfiguration('lio'), "' != 'cartographer' and '",
-            LaunchConfiguration('lio'), "' != 'small_point_lio' and '",
-            LaunchConfiguration('robot'), "' == 'robot11'"])),
-        package='lio_tf_adapter',
-        executable='lio_tf_adapter_node',
-        name='lio_tf_adapter',
-        output='screen',
-        parameters=[os.path.join(get_package_share_directory('lio_tf_adapter'), 'config', 'lio_tf_adapter.yaml'),
-                    {'use_sim_time': use_sim_time,
-                     'xyz': [_LioAdapterRobot11('xyz')],   # T_imu_link←base_link（30° 倾斜下挂 0.05 m）
-                     'rpy': [_LioAdapterRobot11('rpy')],   # 该 30° 旋转的逆 ⇒ 斜的 body 系转回水平
-                     # ★ 2026-10-21（§4.11）：父帧/输入帧（见默认模型那条的同名注释）
-                     'odom_frame': _LevelFrame()}]
-    )
 
     # ★★ 2026-10-20（契约 v3 §13 / 选项 U）：`lio:=small_point_lio` **也**起 lio_tf_adapter。
     # ★★ 2026-10-21（契约 §4.14）：**所有 gravity 档都起它** —— SPL 节点统一走
@@ -1795,30 +1056,6 @@ def generate_launch_description():
     #         把 ③ 的 rpy 写成 −30° 的**同号**、或把它归零，就会得到 30° 的假滚转/假俯仰。
     #  ⇒ 判据（可复核）：`T_ob·T_bl⁻¹ ≈ T_ol`（位姿一致性），且 `rpy(odom→base_link) ≈ 0`（静止）。
     # =============================================================================
-    lio_tf_adapter_spl_node = Node(
-        # ★ 2026-10-21（§4.11）：这个 adapter 现在**两档都要起** ——
-        #   ① E1 实验臂（有效值 != off）：LIO 不发 TF、/Odometry = T_ol ⇒ 由它合成 T_bl；
-        #   ② 默认档（有效值 off + level_frame=odom_level）：同上（LIO 的 off 档 Node C 也不发 TF），
-        #      且它的**父帧 = odom_level**（左乘静态边）。
-        #   只有回滚档（off + level_frame=odom）不起它：那时 odom→base_link 由 LIO 自己发。
-        condition = IfCondition(PythonExpression([
-            "'", LaunchConfiguration('lio'), "' == 'small_point_lio'"])),
-        package='lio_tf_adapter',
-        executable='lio_tf_adapter_node',
-        name='lio_tf_adapter',
-        output='screen',
-        parameters=[os.path.join(get_package_share_directory('lio_tf_adapter'), 'config', 'lio_tf_adapter.yaml'),
-                    {'use_sim_time': use_sim_time,
-                     # 话题：LIO 的 /Odometry 已被 launch remap 成 /odom（统一口径）；
-                     # 内容 = T_ol（odom_convention:=sensor 档），所以这里必须**合成**一次 T_bl。
-                     'odom_topic': '/odom',
-                     'xyz': [_LioAdapterExtrinsic('xyz')],   # T_imu_link←base_link（URDF 几何算，含 0.05 m）
-                     'rpy': [_LioAdapterExtrinsic('rpy')],   # = R_bl 的逆（robot11 sensor 档 +30°）
-                     # ★ 2026-10-21（§4.11）：父帧 = level_frame（默认 odom_level）+ 输入帧 = odom。
-                     #   父帧 != 输入帧 ⇒ 本节点用 TF **左乘**那条静态边 T_odom_level←odom
-                     #   （唯一来源 = odom_level_tf；查不到就不发 TF，绝不发错的边）。
-                     'odom_frame': _LevelFrame()}]
-    )
 
     # ★★ 2026-10-21（契约 v3 §4.11）：**静态边 `odom → odom_level` 的唯一发布者**。
     #   它把"重力对齐 + 地面 z 原点"从**估计器初始化补丁**（E1）搬到**帧图**上：
@@ -1834,43 +1071,6 @@ def generate_launch_description():
     #   诊断（只读、只写日志）：`gravity_align_h_check`（拟合地面 ⇒ h_meas，与 E1b 同阈值）
     #   和 URDF↔IMU 的 Δ 互检（2°/5° ⇒ INFO/WARN/ERROR，与 E1 hybrid 同一组阈值；
     #   但**不会**因此改用 IMU 值 —— 静态边的值是标定事实，URDF 是唯一所有者）。
-    odom_level_tf_node = Node(
-        condition = IfCondition(PythonExpression([
-            "'", _LevelFrame(), "' == 'odom_level'"])),
-        package='rm_nav_bringup',
-        executable='odom_level_tf.py',
-        name='odom_level_tf',
-        output='screen',
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'parent_frame': 'odom',
-            'child_frame': 'odom_level',
-            # 安装 rpy 与离地高度：**同一个 URDF 解析器**（与 robot_description 同源，禁手填）
-            'gravity_rpy_deg': [_GravityAlignRpy()],
-            'sensor_height': [_GravityAlignH()],
-            # ★ 2026-10-21（契约 §4.12）：t_IL 从 URDF 解析（robot11 = [0,0,0.05]，与三份 LIO 配置同值）
-            'extrinsic_t': [_MountExtrinsic('xyz')],
-            'input_world': _LevelTfParam('input_world'),
-            'input_z': _LevelTfParam('input_z'),
-            'output_z': _LevelTfParam('output_z'),
-            # 诊断（只读；`check_*=False` 只关日志，不改发布值）
-            'check_ground': True,
-            'cloud_topic': '/cloud_registered',
-            # ★★ 2026-10-21（Part 1）：z 原点来源 = **`urdf`（默认，确定性）**。
-            #   为什么能回到 urdf：`odom` 的 z 原点原本被"出生下沉期间的初始化"抬高 ~0.13 m
-            #   （根因 = 初始化地图攒了整段下沉的点云 + 少 t_IL），那件事已经在估计器侧修掉
-            #   （`init_settle_hold` / `init_map_extrinsic`，见 docs §30）⇒ 静态边可以直接用
-            #   URDF 的 h_imu（= 0.216226 m），地面 z 应落在 0 ± 1 cm，**跑间可比较**。
-            #   `measured` 保留：第一帧点云拟合地面（§29 的临时挡板；跑间抖 + h_meas 必然 ERROR）。
-            # ★ 2026-10-21（§4.14）：z 原点来源固定 = URDF（确定性；旧参数已删除）
-            'z_origin_source': 'urdf',
-            'ground_check_delay_s': 0.5,
-            'ground_check_timeout_s': 90.0,
-            'check_imu': True,
-            'imu_topic': '/imu/data',
-            'imu_samples': 200,
-        }],
-    )
 
     # 注（2026-09-22 更正，原文写反了）：`body` **并不在 URDF 里**（曾试图用 imu_link→body 固定关节
     # 兜住 LIO 的 odom child_frame_id，但会造成 body 双父边，已撤销 —— 见 issues_and_findings.md #19/#21）。
@@ -1887,45 +1087,12 @@ def generate_launch_description():
     # ★ 2026-10-05：再排除 'small_point_lio' —— 它既不发 camera_init→body（那条链的两个帧都不存在），
     #   又把 odom 直接当世界系（自己发 odom→base_link）⇒ 它需要的是 **map≡odom 单条静态桥**，
     #   见下面的 tf_bridge_spl_map_to_odom_node。
-    icp_frame_bridge_condition = IfCondition(PythonExpression([
-        "'", LaunchConfiguration('mode'), "' == 'nav' and '",
-        LaunchConfiguration('localization'), "' == '' and '",
-        LaunchConfiguration('lio'), "' != 'none' and '",
-        LaunchConfiguration('lio'), "' != 'cartographer' and '",
-        LaunchConfiguration('lio'), "' != 'small_point_lio'"]))
 
-    tf_bridge_node = Node(
-        condition=icp_frame_bridge_condition,
-        package='tf2_ros',
-        executable='static_transform_publisher',
-        name='tf_bridge_camera_init_to_map',
-        arguments=['0', '0', '0', '0', '0', '0', 'camera_init', 'map'],
-        parameters=[{'use_sim_time': use_sim_time}]
-    )
     
-    tf_bridge_node2 = Node(
-        condition=icp_frame_bridge_condition,
-        package='tf2_ros',
-        executable='static_transform_publisher',
-        name='tf_bridge_body_to_odom',
-        arguments=['0', '0', '0', '0', '0', '0', 'body', 'odom'],
-        parameters=[{'use_sim_time': use_sim_time}]
-    )
 
     # lio:=small_point_lio + localization:=''（回退用法：LIO 当绝对定位）的帧桥。
     # 它的 world 帧就叫 odom（自己发 odom→base_link，没有 camera_init/body）⇒ map≡odom 恒等即可。
     # 只发 map→odom 一条：绝不发 camera_init/body 桥（那两个帧在本槽位根本不存在，发了就是孤立岛）。
-    tf_bridge_spl_map_to_odom_node = Node(
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('mode'), "' == 'nav' and '",
-            LaunchConfiguration('localization'), "' == '' and '",
-            LaunchConfiguration('lio'), "' == 'small_point_lio'"])),
-        package='tf2_ros',
-        executable='static_transform_publisher',
-        name='tf_bridge_spl_map_to_odom',
-        arguments=['0', '0', '0', '0', '0', '0', 'map', 'odom'],
-        parameters=[{'use_sim_time': use_sim_time}]
-    )
 
     # 注：base_link→base_link_fake 由 fake_vel_transform 以 20Hz 发布（含云台转角），
     # 原先这里的静态桥是重复发布（P4），已删除。
@@ -2308,6 +1475,43 @@ def generate_launch_description():
     # 在mapping模式下且不使用slam时，加载空地图
     # map_server现在由lifecycle_manager管理
 
+    # ★ 2026-12-23：localization 相关节点挪到 localization.launch.py（本文件只做编排）。
+    localization = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(rm_nav_bringup_dir, 'launch', 'localization.launch.py')),
+        launch_arguments={
+            'use_sim_time': use_sim_time,
+            'mode': LaunchConfiguration('mode'),
+            'localization': LaunchConfiguration('localization'),
+            'lio': LaunchConfiguration('lio'),
+            'global_relocalizer': LaunchConfiguration('global_relocalizer'),
+            'nav': LaunchConfiguration('nav'),
+            'planner': LaunchConfiguration('planner'),
+            'global_obstacle': LaunchConfiguration('global_obstacle'),
+            'robot': LaunchConfiguration('robot'),
+            'world': LaunchConfiguration('world'),
+            'map_yaml': LaunchConfiguration('map_yaml'),
+            'map_name': LaunchConfiguration('map_name'),
+            'gravity': LaunchConfiguration('gravity'),
+            'local_frame': LaunchConfiguration('local_frame'),
+            'local_obstacle': LaunchConfiguration('local_obstacle'),
+            'scan_band_min': LaunchConfiguration('scan_band_min'),
+            'level_frame': LaunchConfiguration('level_frame'),
+            'gravity_align_mode': LaunchConfiguration('gravity_align_mode'),
+            'gravity_align_z_origin': LaunchConfiguration('gravity_align_z_origin'),
+            'lio_init_settle_s': LaunchConfiguration('lio_init_settle_s'),
+            'lio_init_map_extrinsic': LaunchConfiguration('lio_init_map_extrinsic'),
+            'z_origin_source': LaunchConfiguration('z_origin_source'),
+            'lio_rviz': LaunchConfiguration('lio_rviz'),
+            'lio_sam': LaunchConfiguration('lio_sam'),
+            'lio_sam_start_delay': LaunchConfiguration('lio_sam_start_delay'),
+            'lio_sam_rviz': LaunchConfiguration('lio_sam_rviz'),
+            'use_zlio_tf_adapter': LaunchConfiguration('use_zlio_tf_adapter'),
+            'tf_stamp_ahead': LaunchConfiguration('tf_stamp_ahead'),
+        }.items(),
+    )
+
+
     ld = LaunchDescription()
 
     # ★ 2026-10-27（契约 §4.15）：已删除参数的 **t=0 守卫** —— 必须是**第一个** Action：
@@ -2449,39 +1653,25 @@ def generate_launch_description():
     # ★ 2026-10-28（契约 §4.16）：global_relocalizer 槽（默认 none ⇒ condition 假，节点集不变）。
     #   放在 `start_rm_simulation` **之前**：选 scan_context 但 DB 缺失时，`_WorldScDbFile.perform()`
     #   在起 Gazebo 之前就抛错（fail fast，不留半个仿真）；正常档它在 t=0 起，自己等 TF/点云。
-    ld.add_action(sc_relocalizer_node)
-    ld.add_action(sc_level_frame_receipt)
+    ld.add_action(localization)
     ld.add_action(sim_world)
-    ld.add_action(start_lio_sam)
     ld.add_action(perception)
-    ld.add_action(bringup_LIO_group)
     
     # T1：ICP 模式的帧桥（由条件控制，仅 nav+icp+LIO 时生效）
-    ld.add_action(tf_bridge_node)
-    ld.add_action(tf_bridge_node2)
     # lio:=small_point_lio 的回退帧桥（仅 nav + localization:='' + 该槽位时生效）
-    ld.add_action(tf_bridge_spl_map_to_odom_node)
     
     # 启动时序：Gazebo 生成机器人 + LIO 初始化需要几秒，
     # 定位链延后 4s、Nav2 延后 10s，避免 costmap/amcl 在 odom/map 尚未出现时激活失败
-    ld.add_action(TimerAction(period=4.0, actions=[start_localization_group]))
     ld.add_action(bringup_fake_vel_transform_node)
     ld.add_action(declare_use_minco_controller_cmd)
-    ld.add_action(map_to_odom_tf)
     ld.add_action(nav_lifecycle_guard_node)
-    ld.add_action(zlio_tf_adapter_node)
     ld.add_action(world_vel_to_body_node)
     ld.add_action(vel_diag_node)
     # ★ 2026-10-21（契约 §4.11）：静态边 odom→odom_level 的唯一发布者（默认档才起）。
     #   放在 adapter 之前：静态边先在 /tf_static 上（latched），adapter 第一次 lookup 就能拿到
     #   （adapter 侧也有"查不到就不发 TF + 限速 WARN"的兜底，不依赖这个顺序）。
-    ld.add_action(odom_level_tf_node)
     # 两条互斥的适配器（默认模型 / robot:=hzmirm），同一时刻只有一个真的启动
-    ld.add_action(lio_tf_adapter_node)
-    ld.add_action(lio_tf_adapter_hzmirm_node)
-    ld.add_action(lio_tf_adapter_robot11_node)
     # ★ 2026-10-20：lio:=small_point_lio 的适配器（**只在统一输出契约档**启动；与上面三条互斥）
-    ld.add_action(lio_tf_adapter_spl_node)
     # ★ 续建/从零的判定与横幅在 **t=0** 就执行（OpaqueFunction 是 Action，`--show-args` 不执行它）；
     #   slam_toolbox 节点本身仍由 OpaqueFunction 内部的 TimerAction 延后 4 s 起 ⇒ 时序与改造前一致。
     ld.add_action(start_mapping)

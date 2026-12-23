@@ -1380,12 +1380,18 @@ def generate_launch_description():
     )
 
 
+    # ★ 2026-12-23：t=0 校验（已删参数/gravity/mode 契约）挪到 guards.launch.py。
+    guards = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(rm_nav_bringup_dir, 'launch', 'guards.launch.py')),
+    )
+
+
     ld = LaunchDescription()
 
     # ★ 2026-10-27（契约 §4.15）：已删除参数的 **t=0 守卫** —— 必须是**第一个** Action：
     #   传了 `robot11_mount:=…` / `turret_yaw_deg:=…` / `turret_pitch_deg:=…` 就在这里停，
     #   任何节点都不会被起（ROS 2 Humble 对未知 launch 参数本身是静默接受的，见 §28.4）。
-    ld.add_action(OpaqueFunction(function=_check_removed_launch_args))
 
     # Declare the launch options
     ld.add_action(declare_use_sim_time_cmd)
@@ -1492,7 +1498,6 @@ def generate_launch_description():
     #   · gravity:=tf + localization:='' 的既有告警（§4.11）。
     #   位置：必须在 declare_LIO_cmd / declare_local_obstacle_cmd / 6 个别名声明**之后**
     #   （launch 的 DeclareLaunchArgument 按顺序生效），且在所有节点之前（t=0）。
-    ld.add_action(OpaqueFunction(function=_check_gravity_contract))
     # ★ 2026-10-20：局部 2D scan 高度带下界（默认 −0.05；回滚 scan_band_min:=0.0，见 §26）
     ld.add_action(declare_scan_band_min_cmd)
     # ★ 2026-10-21：高度带静默过滤守卫（opt-in；默认 False ⇒ 不起节点，见 §17）
@@ -1511,8 +1516,9 @@ def generate_launch_description():
     ld.add_action(declare_map_resume_check_pos_tol_cmd)
     ld.add_action(declare_map_resume_check_yaw_tol_deg_cmd)
     ld.add_action(declare_map_session_announce_cmd)
+    # 所有 LaunchArgument 都已声明：校验必须在任何节点/ Gazebo 之前执行。
+    ld.add_action(guards)
     # mode/地图校验（★ 必须放在所有 DeclareLaunchArgument 之后：它会读 map_yaml）
-    ld.add_action(OpaqueFunction(function=_check_mode_contract))
 
     # ★ 2026-10-08：`model://` 本地解析根（= `robot:=robot11` 不再需要手工前缀 GAZEBO_MODEL_PATH）。
     #   ⚠️ **必须在 `start_rm_simulation` 之前**：它内部的 gzserver/gzclient launch 在**执行时**

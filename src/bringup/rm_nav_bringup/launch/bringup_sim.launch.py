@@ -822,40 +822,12 @@ def generate_launch_description():
     #     只把 **253..254**（内切/致命）记为障碍；1..252 的膨胀软带与 255/未知一律丢弃
     #     —— 否则 T-DT 的 dilate_cells 会二次膨胀，窄道被挤没。
     #   几何必须与 /map 完全一致（560x313 @ -19.90,-8.89 @ 0.05），否则 T-DT 直接丢弃。
-    tdt_plan_mask_from_costmap_node = Node(
-        package='rm_tdt_planner',
-        executable='plan_mask_from_costmap.py',
-        name='plan_mask_from_costmap',
-        output='screen',
-        parameters=[{'use_sim_time': use_sim_time,
-                     'input_topic': '/global_costmap/costmap',
-                     'output_topic': '/plan_mask',
-                     'map_topic': '/map',
-                     'lethal_threshold': 253,
-                     'obstacle_value': 100}],
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('planner'), "' == 'tdt' and '",
-            LaunchConfiguration('mask_impl'), "' == 'costmap'"])),
-    )
 
       # ★★★ 2026-11-13：**mask_impl:=terrain 档已弃用**（用户要求）。
       #   原因：terrain_layer（3D 体素 + 坡/可钻语义）从未实测通过，维护成本高；
       #   障碍层统一走 costmap（STVL→costmap→plan_mask 桥）或 mask（z 带一刀切）。
       #   代码保留在 `src/nav/rm_tdt_planner/src/terrain_layer.cpp` 备查，仍可单独 ros2 run 起。
 
-    tdt_mask_builder_node = Node(
-        package='rm_tdt_planner',
-        executable='mask_builder',
-        name='plan_mask_builder',
-        output='screen',
-        parameters=[{'map_yaml': nav2_map_dir, 'use_sim_time': use_sim_time,
-                     'input_topic': LaunchConfiguration('mask_input_topic'),
-                     'z_min': LaunchConfiguration('mask_z_min'),
-                     'z_max': LaunchConfiguration('mask_z_max')}],
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('planner'), "' == 'tdt' and '",
-            LaunchConfiguration('mask_impl'), "' == 'mask'"])),
-    )
 
     perception = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -885,68 +857,12 @@ def generate_launch_description():
         carto_as_lio + [" and '", LaunchConfiguration('mode'), "' == 'nav'"]))
 
 
-    bringup_fake_vel_transform_node = Node(
-        package='fake_vel_transform',
-        executable='fake_vel_transform_node',
-        output='screen',
-        # ★★★ 2026-11-11：MINCO 档下**仍然保留**本节点，但把它的**输入**改掉。
-        #   为什么不能直接关：它还负责发布 `base_link → base_link_fake` 那条 TF，
-        #   而 goal checker（robot_frame=base_link_fake）和代价图都依赖它；
-        #   关掉节点 ⇒ 该 TF 消失 ⇒ 目标检查/代价图全部失效。
-        #   为什么必须改输入：它订阅 /cmd_vel 并**原样转发到 /cmd_vel_chassis**，
-        #   而 MINCO 控制器的 /cmd_vel 是**世界系**速度 ⇒ 会和 world_vel_to_body
-        #   抢同一个底盘话题，且发的是错的速度。
-        #   ★★★ 2026-11-12（**实测修正**）：上面那条改道**必须撤掉**。
-        #   T-DT 控制器输出的是**机体系**速度，走的正是 nav2 标准链
-        #     controller_server → cmd_vel_nav → velocity_smoother → /cmd_vel
-        #   而 `/cmd_vel` → `/cmd_vel_chassis` 的唯一桥梁就是本节点。
-        #   改道后实测：
-        #     `[L3控制] FAILED: 无 /cmd_vel_chassis`、`底盘实测 0.00 m/s`
-        #     而控制器其实在正常出速（`cmd: vx=-1.66 vy=-2.50`）
-        #   ⇒ 车不动就是这个原因。MINCO 档靠 `world_vel_to_body` 自己发底盘话题
-        #   （它已被 use_world_vel_to_body 默认关闭），不需要本节点改道。
-        # spin_speed 已回归 fake_vel_transform 包 config/（R1），此处仅留装配级 use_sim_time。
-        # spin_speed 是「小陀螺」语义：nav2 只要发了非零角速度，底盘就按该固定角速度旋转
-        # （真实机器人上电控本来就在自转，此值用于增减；仿真里没有云台补偿，雷达会跟着底盘一起转）。
-        # 仿真调参建议：先用 spin_speed:=0.0（角速度直通，等价普通 nav2）把导航链路跑通，
-        # 再打开 5.0 复现小陀螺行为做对比实验。
-        parameters=[os.path.join(get_package_share_directory('fake_vel_transform'), 'config', 'fake_vel_params.yaml'),
-                    {'use_sim_time': use_sim_time,
-                     'spin_speed': spin_speed,
-                       'stamp_ahead': LaunchConfiguration('tf_stamp_ahead')}]
-    )
 
     # ★★★ 2026-11-11：BIT/MINCO 档的速度桥
     #   minco_controller 输出**世界系**速度（源码注释："输出 global_frame_ 系速度"），
     #   它同时把该速度返回给 nav2 ⇒ nav2 的 /cmd_vel 也是世界系的，**底盘不能直接用**。
     #   本节点：/cmd_vel_mpc（世界系）→ 机体系 → /cmd_vel_chassis，并把
     #   /localization/odometry 转发成 /aft_mapped_to_init（BIT 控制器硬编码订阅后者）。
-    world_vel_to_body_node = Node(
-        package='rm_zlio_bridge',
-        executable='world_vel_to_body',
-        name='world_vel_to_body',
-        output='screen',
-        # ★ 2026-11-12：**两个条件必须同时成立**才启动：
-        #   ① use_minco_controller（世界系 MPC 控制器在用）
-        #   ② use_world_vel_to_body（显式允许）
-        #   T-DT 控制器自己发机体系速度 ⇒ 本节点必须关，否则它持续发零速
-        #   抢 `/cmd_vel_chassis`（实测：车不动、底盘实测 0.01 m/s）。
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('use_minco_controller'), "' == 'True' and '",
-            LaunchConfiguration('use_world_vel_to_body'), "' == 'True'"])),
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'input_topic': '/cmd_vel_mpc',
-            'output_topic': '/cmd_vel_chassis',
-            'world_frame': 'map',
-            'base_frame': 'base_link',
-            'odom_topic': '/localization/odometry',
-            'relay_odom_from': '/localization/odometry',
-            'relay_odom_to': '/aft_mapped_to_init',
-            'max_age': 0.5,
-            'publish_rate': 50.0,
-        }]
-    )
 
     # ★★★ 2026-11-11：**补上 map → odom 静态边**。
     #   背景：zlio 前端 world_frame 默认是 `odom`（node.cpp:82），后端另发 `map → body`；
@@ -958,20 +874,6 @@ def generate_launch_description():
     #   实测：启动瞬间 CPU 抢满时 lifecycle_manager 会超时，
     #   planner_server 没被 configure ⇒ L0/L1 全程无数据、点目标无反应。
     #   本节点等定位稳定后把漏掉的节点补成 active，随后自行退出。
-    nav_lifecycle_guard_node = Node(
-        package='rm_zlio_bridge',
-        executable='nav_lifecycle_guard.py',
-        name='nav_lifecycle_guard',
-        output='screen',
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'odom_topic': '/localization/odometry',
-            'settle_s': 2.0,
-            'first_delay_s': 8.0,
-            'repair_interval_s': 3.0,
-            'give_up_after_s': 90.0,
-        }]
-    )
 
     # ★★★ 2026-11-11：**zlio 位姿 → odom→base_link TF 适配器**。
     #   zlio 自己发的 `odom → imu` 是悬空边（URDF 里叫 imu_link），
@@ -979,26 +881,6 @@ def generate_launch_description():
 
     # ★★★ 2026-11-11：速度链路诊断（只订阅、不发布）。每秒一行：
     #   全局期望(轨迹) | 局部期望(MPC) | MPC输出 | 车身命令 | 底盘实测
-    vel_diag_node = Node(
-        package='rm_zlio_bridge',
-        executable='vel_diag',
-        name='vel_diag',
-        output='screen',
-        condition=IfCondition(use_minco_controller),
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            # ★★★ 2026-11-12：T-DT 档的真实话题（旧的 /opt_path、/cmd_vel_mpc 是
-            #   BIT/MINCO 专用，T-DT 不发 ⇒ 之前 L1/L2 每 2 s 刷假 FAILED）
-            'plan_topic': '/plan',            # 全局轨迹（nav_msgs/Path，无速度字段）
-            'ctrl_topic': '/cmd_vel',         # 控制器输出（smoother 之后）
-            'chassis_topic': '/cmd_vel_chassis',
-            'odom_topic': '/localization/odometry',
-            # 下面两项仅 BIT 档有意义；保留以便切回时不用改
-            'opt_path_topic': '/opt_path',
-            'mpc_topic': '/cmd_vel_mpc',
-            'period': 1.0,
-        }]
-    )
 
     # T3：LIO 位姿 → 标准帧树适配（odom→base_link），启用 LIO 时启动
     # （配合 T4 关闭 Gazebo 的 odom→base_link，使其成为唯一位姿来源；T2 已把里程计话题统一为 /odom）
@@ -1424,53 +1306,7 @@ def generate_launch_description():
     # ★ 2026-10-21：`band_guard:=True` 才存在的只读诊断节点（默认档 condition 恒假 ⇒ 节点集不变）。
     #   它在 t=0 起（不挡 nav2 的 10 s 时序），自己轮询 /scan、TF 与两张 costmap 的参数服务；
     #   参数**单一真源** = 运行期参数服务（不是 launch 传参）⇒ 不会与深合并/rewrite 后的值漂移。
-    band_guard_node = Node(
-        condition=IfCondition(PythonExpression([
-            "'", LaunchConfiguration('band_guard'), "'.lower() == 'true' and (",
-            "'", LaunchConfiguration('mode'), "' == 'nav' or '",
-            LaunchConfiguration('mode'), "' == 'slam_nav')"])),
-        package='rm_utils',
-        executable='band_guard.py',
-        name='band_guard',
-        output='screen',
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'scan_topic': '/scan',
-            'costmap_nodes': ['/local_costmap/local_costmap',
-                              '/global_costmap/global_costmap'],
-            'period_s': 5.0,
-            'params_refresh_s': 30.0,
-            'min_scan_rate_hz': 1.0,
-            'scan_stale_s': 1.0,
-            'inband_warn_fraction': 0.10,
-            'y_onesided_margin_m': 0.05,
-            'rate_limit_s': 5.0,
-            'status_topic': '/band_guard/status',
-            'publish_status': True,
-        }],
-    )
 
-    start_navigation2 = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(navigation2_launch_dir, 'bringup_rm_navigation.py')),
-        # 只在 nav / slam_nav 下启动；纯建图(mapping)不需要规划控制，省 CPU（重场景 RTF 本来就紧张）
-        condition = nav_stack_condition,
-        launch_arguments={
-            'use_sim_time': use_sim_time,
-            'map': empty_map_dir,
-            **nav2_params_launch_args,
-            'global_obstacle': LaunchConfiguration('global_obstacle'),
-            'local_obstacle': _EffectiveLocalObstacle(),
-            'nav_rviz': use_nav_rviz,
-            # ★★★ 2026-11-11（最终决定）：`planner:=tdt` 槽位**回到 T-DT 规划器**
-            #   （nav2_params_sim_planner_tdt.yaml 已回退到 `rm_tdt_planner/TdtPlanner`），
-            #   因此这里也回到 **tdt.rviz**（与 T-DT 发布的话题一一对应）。
-            #   历史教训：这个 rviz_config 才是**真正生效**的那条路径；
-            #   另一处 `-d ...nav2.rviz` 只服务建图档（mode:=mapping），与这里无关。
-            'rviz_config': PathJoinSubstitution([
-                get_package_share_directory('rm_navigation'), 'rviz',
-                PythonExpression([
-                    "'tdt.rviz' if '", LaunchConfiguration('planner'), "' == 'tdt' else 'nav2.rviz'"])])}.items()
-    )
 
     # 在mapping模式下且不使用slam时，加载空地图
     # map_server现在由lifecycle_manager管理
@@ -1507,6 +1343,38 @@ def generate_launch_description():
             'lio_sam_start_delay': LaunchConfiguration('lio_sam_start_delay'),
             'lio_sam_rviz': LaunchConfiguration('lio_sam_rviz'),
             'use_zlio_tf_adapter': LaunchConfiguration('use_zlio_tf_adapter'),
+            'tf_stamp_ahead': LaunchConfiguration('tf_stamp_ahead'),
+        }.items(),
+    )
+
+
+    # ★ 2026-12-23：navigation 相关节点挪到 navigation.launch.py（本文件只做编排）。
+    navigation = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(rm_nav_bringup_dir, 'launch', 'navigation.launch.py')),
+        launch_arguments={
+            'use_sim_time': use_sim_time,
+            'mode': LaunchConfiguration('mode'),
+            'planner': LaunchConfiguration('planner'),
+            'nav': LaunchConfiguration('nav'),
+            'global_obstacle': LaunchConfiguration('global_obstacle'),
+            'local_obstacle': LaunchConfiguration('local_obstacle'),
+            'scan_band_min': LaunchConfiguration('scan_band_min'),
+            'robot': LaunchConfiguration('robot'),
+            'gravity': LaunchConfiguration('gravity'),
+            'local_frame': LaunchConfiguration('local_frame'),
+            'world': LaunchConfiguration('world'),
+            'map_name': LaunchConfiguration('map_name'),
+            'map_yaml': LaunchConfiguration('map_yaml'),
+            'mask_input_topic': LaunchConfiguration('mask_input_topic'),
+            'mask_z_min': LaunchConfiguration('mask_z_min'),
+            'mask_impl': LaunchConfiguration('mask_impl'),
+            'mask_z_max': LaunchConfiguration('mask_z_max'),
+            'band_guard': LaunchConfiguration('band_guard'),
+            'spin_speed': spin_speed,
+            'nav_rviz': use_nav_rviz,
+            'use_minco_controller': LaunchConfiguration('use_minco_controller'),
+            'use_world_vel_to_body': LaunchConfiguration('use_world_vel_to_body'),
             'tf_stamp_ahead': LaunchConfiguration('tf_stamp_ahead'),
         }.items(),
     )
@@ -1613,6 +1481,7 @@ def generate_launch_description():
     #   （它检查的 "sensor ⇔ ground:=linefit" 前提已不存在：sensor 语义现在是唯一且无覆盖文件）。
     ld.add_action(declare_global_obstacle_cmd)
     ld.add_action(declare_use_world_vel_to_body_cmd)
+    ld.add_action(declare_use_minco_controller_cmd)
     ld.add_action(declare_use_zlio_tf_adapter_cmd)
     ld.add_action(declare_tf_stamp_ahead_cmd)
     ld.add_action(declare_local_obstacle_cmd)
@@ -1662,11 +1531,7 @@ def generate_launch_description():
     
     # 启动时序：Gazebo 生成机器人 + LIO 初始化需要几秒，
     # 定位链延后 4s、Nav2 延后 10s，避免 costmap/amcl 在 odom/map 尚未出现时激活失败
-    ld.add_action(bringup_fake_vel_transform_node)
-    ld.add_action(declare_use_minco_controller_cmd)
-    ld.add_action(nav_lifecycle_guard_node)
-    ld.add_action(world_vel_to_body_node)
-    ld.add_action(vel_diag_node)
+    ld.add_action(navigation)
     # ★ 2026-10-21（契约 §4.11）：静态边 odom→odom_level 的唯一发布者（默认档才起）。
     #   放在 adapter 之前：静态边先在 /tf_static 上（latched），adapter 第一次 lookup 就能拿到
     #   （adapter 侧也有"查不到就不发 TF + 限速 WARN"的兜底，不依赖这个顺序）。
@@ -1675,14 +1540,10 @@ def generate_launch_description():
     # ★ 续建/从零的判定与横幅在 **t=0** 就执行（OpaqueFunction 是 Action，`--show-args` 不执行它）；
     #   slam_toolbox 节点本身仍由 OpaqueFunction 内部的 TimerAction 延后 4 s 起 ⇒ 时序与改造前一致。
     ld.add_action(start_mapping)
-    ld.add_action(tdt_mask_builder_node)
-    ld.add_action(tdt_plan_mask_from_costmap_node)
     ld.add_action(start_cloud_accumulator)
     ld.add_action(TimerAction(period=4.0, actions=[start_cartographer_mapping,
                                                    start_cartographer_as_lio_mapping]))
-    ld.add_action(TimerAction(period=10.0, actions=[start_navigation2]))
     # ★ 2026-10-21：band_guard（opt-in；默认 condition 假 ⇒ 该 Action 不执行、节点集不变）
-    ld.add_action(band_guard_node)
     # 纯建图模式的 RViz（nav2 未启动时 nav_rviz 仍要能出图）
     ld.add_action(mapping_rviz_node)
 

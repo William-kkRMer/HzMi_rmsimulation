@@ -511,16 +511,30 @@ nav2 的扩展点（都是插件）：`nav2_costmap_2d::Layer` / `CostmapFilter`
 
 ### 3.3 `rm_nav_bringup`（总装层）内部
 
-```
-rm_nav_bringup/                          # 总装层（无 config/：参数已全部回归各包）
-├── launch/
-│   ├── bringup_sim.launch.py        # 仿真总入口（world/mode/lio/localization 参数）
-│   └── cartographer_sim.launch.py   # cartographer 专用启动（默认引包内 lua）
-├── map/        # 各场地地图产物 + empty_map（mapping 模式用）
-├── PCD/        # 3D 点云图（icp_registration 用）
-├── rviz/       # fastlio/pointlio 可视化配置
-└── urdf/       # 机器人描述（sim）
-```
+  ```
+  rm_nav_bringup/                          # 总装层（无 config/：参数已全部回归各包）
+  ├── launch/
+  │   ├── bringup_sim.launch.py        # 仿真总入口：只声明参数、校验、串动作（2026-12-23 拆）
+  │   ├── guards.launch.py             # t=0 校验（已删参数 / gravity 契约 / mode+地图契约）
+  │   ├── sim_world.launch.py          # Gazebo 世界 + robot_description + spawn
+  │   ├── perception.launch.py         # IMU 滤波 / 雷达外参 / 地面分割 / cloud_crop / p2l
+  │   ├── localization.launch.py       # LIO 槽位 / 重定位槽位 / scan_context / TF 桥
+  │   ├── navigation.launch.py         # nav2 栈 / T-DT plan_mask / fake_vel / lifecycle 兜底
+  │   ├── launch_support.py            # 纯 Python helper/参数表/校验（无 Node/Include）
+  │   └── cartographer_sim.launch.py   # cartographer 专用启动（默认引包内 lua）
+  ├── map/        # 各场地地图产物 + empty_map（mapping 模式用）
+  ├── PCD/        # 3D 点云图（icp_registration 用）
+  ├── rviz/       # fastlio/pointlio 可视化配置
+  └── urdf/       # 机器人描述（sim）
+  ```
+
+  > **launch 拆分（2026-12-23）**：`bringup_sim.launch.py` 原来是 ~5.2k 行的单文件；
+  > 现在拆成上表的 5 个动作文件 + `launch_support.py`（~2.7k 行纯 Python）。所有公开参数仍只在
+  > `bringup_sim.launch.py` 声明（`--show-args` 的参数集合不变）；子 launch 的缺省值用惰性
+  > `_declare_default_args` 补，供单独启动时使用。LIO/定位/导航的参数表（`_lio_param_files`、
+  > `_nav2_param_subs`、`_localization_param_files` …）放在 `launch_support.py`，由父子 launch
+  > 共用。mapping 后端（slam_toolbox / cartographer 在线建图 / cloud_accumulator）暂时仍在
+  > `bringup_sim.launch.py` 内。
 
 > 平台外参已移至 `src/simulation/rm_simulation/hzmi_rm_simulation/config/measurement_params_sim.yaml`；
 > 真车配置与入口已归档至 `archive/reality_frozen/`。

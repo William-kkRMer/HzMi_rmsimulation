@@ -176,6 +176,11 @@ def generate_launch_description():
         parameters=[{
             'align_gravity': True,
             'use_sim_time': LaunchConfiguration('use_sim_time'),
+            # ★ 2026-12-23：IMU 改成真机的 200 Hz 后，mu_prep 的"补点"名义周期也要改
+            #   （原来按 100 Hz = 0.01 s 推周期）。同时把陀螺协方差对齐传感器的 0.002 rad/s
+            #   （原来 0.001 ⇒ 协方差比真实噪声乐观 4 倍）。
+            'nominal_period': 0.005,
+            'gyro_sigma': 0.002,
         }],
     )
 

@@ -1,3 +1,5 @@
+#include <cmath>
+#include <algorithm>
 #include <cstdlib>   // ★ 2026-11-03：getenv（逐点时间开关 LIVOX_INTRA_FRAME_TIME）
 #include <gazebo/physics/Link.hh>
 #include <gazebo/physics/Model.hh>
@@ -385,6 +387,15 @@ namespace gazebo
             // 无回波 / 超范围：**整点丢弃**（不再填 (0,0,0)）—— 见上方 2026-09-23 说明
             if (range <= RangeMin() || range >= RangeMax()) {
                 continue;
+            }
+
+            // ★★★ 2026-12-23（zlio 作者反馈"intensity 恒 0"）：
+            //   Gazebo 的 retro 来自碰撞体的 SDF `<laser_retro>`，场地/围栏原来是 0
+            //   ⇒ 整个点云 intensity 全是 0。现在场地=100、围栏=80；这里再兜底：
+            //   若命中体没设 retro（仍为 0），按测距衰减给一个 0..255 的**代理反射率**
+            //   （只保证"有值且随距离衰减"，不是真实材质反射率；真实强度由材质决定）。
+            if (intensity <= 0.0) {
+                intensity = std::min(255.0, std::max(1.0, 255.0 * std::exp(-range / 30.0)));
             }
 
             // 计算点云数据

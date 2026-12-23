@@ -27,7 +27,7 @@
       <heading_deg>0</heading_deg>
     </spherical_coordinates>
     <state world_name='default'>
-      <sim_time>4453 603000000</sim_time>
+      <sim_time>0 0</sim_time>
       <real_time>278 325717826</real_time>
       <wall_time>1696053819 13609449</wall_time>
       <iterations>277067</iterations>

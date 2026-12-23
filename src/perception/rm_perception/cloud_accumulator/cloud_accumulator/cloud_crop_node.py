@@ -31,6 +31,10 @@ class CloudCropNode(Node):
             -0.220, -0.155, -0.098, 0.220, -0.125, 0.018,     # 左轮（w1/w3）
             -0.220, 0.125, -0.098, 0.220, 0.155, 0.018,       # 右轮（w2/w4）
         ])
+        # ★ 2026-12-23：新增 enabled 开关。原因：launch_ros 不能传空 list 参数
+        #   （空 list 会被 evaluate_parameter_dict 变成 () 并报 TypeError）⇒ 非 chassis
+        #   槽位没法"用空的 boxes 表示不裁剪"。改成显式开关：false = 原样转发。
+        self.declare_parameter('enabled', True)
         self.declare_parameter('invert', False)   # False = 剔除盒内点
         # 近场半径（m，base_link 系 XY）：r_xy < min_radius 且 z ∈ [radius_z_min, radius_z_max] 的点
         # 也剔除。用于"车体 AABB 之外、但仍在车体半对角附近"的自击/近场点（盒子是轴对齐的，
@@ -47,6 +51,7 @@ class CloudCropNode(Node):
         self.min_radius = float(self.get_parameter('min_radius').value)
         self.radius_z_min = float(self.get_parameter('radius_z_min').value)
         self.radius_z_max = float(self.get_parameter('radius_z_max').value)
+        self.enabled = bool(self.get_parameter('enabled').value)
 
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -61,10 +66,13 @@ class CloudCropNode(Node):
         #   订阅端保持 sensor_data（与 patchwork 的 BEST_EFFORT 匹配），只把发布端改成 RELIABLE。
         self.pub = self.create_publisher(PointCloud2, out, 10)
         self.sub = self.create_subscription(PointCloud2, inp, self._cb, qos_profile_sensor_data)
-        self.get_logger().info('cloud_crop: %s -> %s, target=%s, %d boxes, invert=%s'
-                               % (inp, out, self.target_frame, len(self.boxes), self.invert))
-
+        self.get_logger().info('cloud_crop: %s -> %s, target=%s, enabled=%s, %d boxes, invert=%s'
+                               % (inp, out, self.target_frame, self.enabled,
+                                  len(self.boxes), self.invert))
     def _cb(self, msg: PointCloud2):
+        if not self.enabled:
+            self.pub.publish(msg)
+            return
         # 取 xyz（float32 xyz 即可）
         n = msg.width * msg.height
         if n == 0:

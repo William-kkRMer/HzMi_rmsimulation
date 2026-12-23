@@ -3737,20 +3737,29 @@ def generate_launch_description():
     def _launch_cloud_crop(context):
         robot = (LaunchConfiguration('robot').perform(context) or '').strip()
         boxes = _crop_boxes if robot == 'chassis' else []
+        params = {
+            'use_sim_time': use_sim_time,
+            'input_topic': '/segmentation/obstacle',
+            'output_topic': '/segmentation/obstacle_cropped',
+            'target_frame': 'base_link',
+            # chassis 才裁剪；非 chassis 直通（enabled=false + 不传 boxes，
+            # 因为 launch_ros 不能传空 list 参数）
+            'enabled': robot == 'chassis',
+            # 近场圆柱：车体半对角 0.319 + 余量 ⇒ 0.36；覆盖"AABB 角落之外"的近场自击
+            'min_radius': 0.36 if robot == 'chassis' else 0.0,
+            'radius_z_min': -0.12,
+            'radius_z_max': 0.25,
+        }
+        # ★ 2026-12-23（**实测缺陷**）：空 list 参数在 launch_ros 里会被 evaluate_parameter_dict
+        #   变成 `()` 并在节点启动时报 TypeError ⇒ 非 chassis 槽位（默认 rigid / hzmirm /
+        #   robot11）整条 launch 起不来。改成**只在 chassis 时传 boxes**，其它槽位不传、
+        #   并传 enabled=false（cloud_crop_node 有该开关 ⇒ 原样转发，不裁剪）。
+        if boxes:
+            params['boxes'] = boxes
         return [Node(
             package='cloud_accumulator', executable='cloud_crop', name='cloud_crop',
             output='screen',
-            parameters=[{
-                'use_sim_time': use_sim_time,
-                'input_topic': '/segmentation/obstacle',
-                'output_topic': '/segmentation/obstacle_cropped',
-                'target_frame': 'base_link',
-                'boxes': boxes,
-                # 近场圆柱：车体半对角 0.319 + 余量 ⇒ 0.36；覆盖"AABB 角落之外"的近场自击
-                'min_radius': 0.36 if robot == 'chassis' else 0.0,
-                'radius_z_min': -0.12,
-                'radius_z_max': 0.25,
-            }])]
+            parameters=[params])]
 
     bringup_cloud_crop_node = OpaqueFunction(function=_launch_cloud_crop)
     # ★ 2026-11-03：p2l 的 target_frame 跟着**派生帧**走（gravity:=tf ⇒ odom_level，与 YAML 相同；
@@ -5108,8 +5117,8 @@ def generate_launch_description():
     # ★ 2026-10-21：高度带静默过滤守卫（opt-in；默认 False ⇒ 不起节点，见 §17）
     ld.add_action(declare_band_guard_cmd)
     # ★ 2026-10-06：「续建 + 场地隔离」相关（默认值下现有行为不变，详见各自的 description）
-    ld.add_action(declare_map_yaml_cmd)
     ld.add_action(declare_map_name_cmd)
+    ld.add_action(declare_map_yaml_cmd)
     ld.add_action(declare_map_autocontinue_cmd)
     ld.add_action(declare_map_start_pose_cmd)
     ld.add_action(declare_map_allow_world_mismatch_cmd)

@@ -1276,6 +1276,18 @@ def _check_mode_contract(context):
             "  · slam_nav = 边建图边导航\n"
             "  例：ros2 launch rm_nav_bringup bringup_sim.launch.py mode:=nav "
             "lio:=fastlio localization:=amcl" % mode)
+    if mode == 'nav':
+        # ★ 2026-12-23：nav 档必须有 2D 先验图；默认路径 map/<map_name 或 world>.yaml，
+        #   而 RMUL2027 / RMUL2024 / RMUC2024 目前**没有**地图 ⇒ 在这里就报清楚，
+        #   否则 map_server 起不来、costmap 报 Invalid frame ID "map"，要到日志里找半天。
+        map_yaml = LaunchConfiguration('map_yaml').perform(context)
+        if not map_yaml or not os.path.exists(map_yaml):
+            raise RuntimeError(
+                "[launch] mode:=nav 需要 2D 先验图，但 %r 不存在。\n"
+                "  默认路径是 map/<map_name 或 world>.yaml —— RMUL2027/RMUL2024/RMUC2024 "
+                "目前没有地图；\n"
+                "  · 用 map_yaml:=/abs/xxx.yaml 指定已有地图，或\n"
+                "  · 先用 mode:=mapping 建图。" % map_yaml)
     return []
 
 
@@ -5091,7 +5103,6 @@ def generate_launch_description():
     #   位置：必须在 declare_LIO_cmd / declare_local_obstacle_cmd / 6 个别名声明**之后**
     #   （launch 的 DeclareLaunchArgument 按顺序生效），且在所有节点之前（t=0）。
     ld.add_action(OpaqueFunction(function=_check_gravity_contract))
-    ld.add_action(OpaqueFunction(function=_check_mode_contract))
     # ★ 2026-10-20：局部 2D scan 高度带下界（默认 −0.05；回滚 scan_band_min:=0.0，见 §26）
     ld.add_action(declare_scan_band_min_cmd)
     # ★ 2026-10-21：高度带静默过滤守卫（opt-in；默认 False ⇒ 不起节点，见 §17）
@@ -5110,6 +5121,8 @@ def generate_launch_description():
     ld.add_action(declare_map_resume_check_pos_tol_cmd)
     ld.add_action(declare_map_resume_check_yaw_tol_deg_cmd)
     ld.add_action(declare_map_session_announce_cmd)
+    # mode/地图校验（★ 必须放在所有 DeclareLaunchArgument 之后：它会读 map_yaml）
+    ld.add_action(OpaqueFunction(function=_check_mode_contract))
 
     # ★ 2026-10-08：`model://` 本地解析根（= `robot:=robot11` 不再需要手工前缀 GAZEBO_MODEL_PATH）。
     #   ⚠️ **必须在 `start_rm_simulation` 之前**：它内部的 gzserver/gzclient launch 在**执行时**

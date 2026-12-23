@@ -1,4 +1,5 @@
 #include <cstdlib>   // ★ 2026-11-03：getenv（逐点时间开关 LIVOX_INTRA_FRAME_TIME）
+#include <gazebo/physics/Link.hh>
 #include <gazebo/physics/Model.hh>
 #include <gazebo/physics/MultiRayShape.hh>  // Store the latest laser scans into laserMsg
 #include <gazebo/physics/PhysicsEngine.hh>
@@ -357,7 +358,27 @@ namespace gazebo
                          sensor_rot.Euler().X(), sensor_rot.Euler().Y(), sensor_rot.Euler().Z());
 
         // 遍历射线扫描点对
+        // ★ 2026-12-23：n_rays = 本帧射线数；pair.first 即帧内射线序号（= 发射顺序）
+        const double n_rays = static_cast<double>(points_pair.size());
+        // ★★★ 2026-12-23（扫描期运动补偿 / "扫掠化"）：
+        //   Gazebo 射线传感器是**一次性**把整帧算完（快照），而真实 MID-360 的每个回波是
+        //   在 100 ms 内按扫描图案**逐点发射**的。既然给每个点打了"发射时刻"，几何也必须与之一致：
+        //   把点从**帧末位姿**换算回它**发射时刻**的传感器系：
+        //       p(t_i) = exp([ω_s]·k) · (p_now + v_s·k),  k = t_now − t_i ≥ 0
+        //   这样 LIO 按点时间做去畸变时，补偿掉的正好是我们加进去的这段运动，最终还原帧末几何。
+        //   （v_s、ω_s = 传感器系下的线速度/角速度；取自父 link 的 Gazebo 速度）
+        ignition::math::Vector3d sweep_v(0, 0, 0), sweep_w(0, 0, 0);
+        if (intra_frame_time && laserCollision) {
+            auto link = laserCollision->GetLink();
+            if (link) {
+                const auto link_pose = link->WorldPose();
+                const auto sensor_rot = link_pose.Rot() * laserCollision->RelativePose().Rot();
+                sweep_v = sensor_rot.RotateVectorReverse(link->WorldLinearVel());
+                sweep_w = sensor_rot.RotateVectorReverse(link->WorldAngularVel());
+            }
+        }
         for (const auto &pair : points_pair) {
+            const int shot_ordinal = static_cast<int>(pair.first);
             auto range = rayShape->GetRange(pair.first);
             auto intensity = rayShape->GetRetro(pair.first);
 
@@ -405,6 +426,19 @@ namespace gazebo
             auto point = range_from_origin_ ? (range * axis + minDist * axis)
                                             : (range * axis);
 
+              // ★★★ 2026-12-23：按"发射时刻"把点从帧末位姿换算回该时刻的传感器系（扫掠化）。
+              //   k = 帧末 − 该点发射时刻（秒，≥0）；与上面 offset_time 用的是同一个序号。
+              if (intra_frame_time && n_rays > 1) {
+                  const double k = static_cast<double>(period_ns) *
+                                   (1.0 - static_cast<double>(shot_ordinal) / n_rays) * 1e-9;
+                  point = point + sweep_v * k;
+                  const double w = sweep_w.Length();
+                  if (w > 1e-9) {
+                      const ignition::math::Quaterniond q(sweep_w / w, w * k);
+                      point = q.RotateVector(point);
+                  }
+              }
+
             // 填充 CustomMsg 点云消息
             livox_ros_driver2::msg::CustomPoint p;
             p.x = point.X();
@@ -433,18 +467,18 @@ namespace gazebo
             //   仿真里帧内无运动，正确值就是 0（FAST-LIO 于是得到 lidar_end_time == header 戳，自洽）。
             //   若将来真要建帧内运动模型，应使用 scan_mode/mid360.csv 的 Time 列（单位需先确认），
             //   而不是墙钟。
-              // ★★★ 2026-11-18（按 zlio 作者反馈修正）：
-              //   原来 offset_time 按"点序号"均匀铺满一帧（count/N × period）——与实际旋转扫描
-              //   时序无关：同一时刻测到的点被赋了相差整帧的时间 ⇒ 去畸变按错误的时间差旋转
-              //   点云 ⇒ 转起来整帧被"拧"。作者原话："平均离散逐点时间会导致错误去畸变"。
-              //   改为**按方位角线性映射**：以本帧第一个有效点方位角为 0，
-              //   offset = wrap(az − az0)/2π × period ⇒ 同一方位角同一时刻，物理自洽。
-              if (intra_frame_time && valid_points > 1) {
-                  const double two_pi = 2.0 * M_PI;
-                  if (count == 0) { first_azimuth = rotate_info.azimuth; }
-                  double frac = (rotate_info.azimuth - first_azimuth) / two_pi;
-                  frac -= std::floor(frac);                       // → [0,1)
-                  p.offset_time = static_cast<uint32_t>(frac * static_cast<double>(period_ns));
+              // ★★★ 2026-12-23（**改用真正的时间顺序**）：
+              //   上一版按方位角映射是错的 —— MID-360 的扫描图案是 **非重复** 的，
+              //   方位角在一个帧内并不单调（实测 5518 点：方位正增量 2433 次 / 负增量 3083 次）。
+              //   而 `scan_mode/mid360.csv` 的 **行序就是发射顺序**（Time 列逐行 +1）。
+              //   所以逐点时间应按"该点在帧内的发射序号"给：
+              //     offset = 帧内序号 / 帧内射线数 × 周期
+              //   与原来 `count/valid_points` 的区别：原来用**有效点个数**归一化，
+              //   回波有缺失时时间会被拉伸/压缩；现在用**射线序号**，与真实发射时刻一致。
+              if (intra_frame_time && n_rays > 1) {
+                  p.offset_time = static_cast<uint32_t>(
+                      static_cast<double>(shot_ordinal) * static_cast<double>(period_ns) /
+                      static_cast<double>(n_rays));
               } else {
                   p.offset_time = 0;
               }

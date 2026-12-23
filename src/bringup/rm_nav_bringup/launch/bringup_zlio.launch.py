@@ -136,6 +136,22 @@ def generate_launch_description():
         #   T-DT 控制器直接发机体系 ⇒ **必须关掉**，否则它会持续向
         #   `/cmd_vel_chassis` 发零速，与控制器抢同一条话题（实测：车不动）。
         'use_world_vel_to_body': 'false',
+        # ★ 2026-12-23：直连五个子 launch 后，以下参数从 bringup_sim 的默认/透传改为本文件显式声明
+        'mode': 'nav',
+        'lio': 'none',              # 外部里程计槽：LIO 不启动
+        'localization': '',         # 不启重定位器；位姿由 zlio 栈提供
+        'gravity': 'tf',
+        'local_frame': 'map',
+        'global_obstacle': 'stvl',
+        'scan_band_min': '-0.05',
+        'spin_speed': '0.0',
+        'ground': 'patchwork',
+        'sim_backend': 'classic',
+        'gazebo_offline': 'False',
+        'use_minco_controller': 'true',
+        'tf_stamp_ahead': '0.04',
+        'lidar_tilt_rpy': '',
+        'robot11_visual': 'decimated',
     }
     decls = [DeclareLaunchArgument(k, default_value=v) for k, v in args.items()]
 
@@ -143,35 +159,53 @@ def generate_launch_description():
     intra_frame_env = SetEnvironmentVariable(
         'LIVOX_INTRA_FRAME_TIME', LaunchConfiguration('livox_intra_frame_time'))
 
-    sim = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('rm_nav_bringup'), 'launch', 'bringup_sim.launch.py')),
-        launch_arguments={
-            'sim_backend': 'classic',
-            'world': LaunchConfiguration('world'),
-            'map_name': LaunchConfiguration('map_name'),
-            'map_yaml': LaunchConfiguration('map_yaml'),
-            'mode': 'nav',
-            # ★ 关掉我们的 LIO 与 relocalizer：TF map→base 交给 zlio_bridge
-            'lio': 'none',
-            # ★ 2026-11-08：**不能**传 localization:='' —— 传空串会让 nav2 整栈不启动
-            #   （实测：传空 ⇒ planner/controller/bt_navigator 都不起；不传 ⇒ 正常起 5 个节点）
-            'planner': LaunchConfiguration('planner'),
-            'nav': LaunchConfiguration('nav'),
-            'mask_impl': LaunchConfiguration('mask_impl'),
-            'robot_height': LaunchConfiguration('robot_height'),
-            'mask_input_topic': LaunchConfiguration('mask_input_topic'),
-            'local_obstacle': LaunchConfiguration('local_obstacle'),
-            'use_zlio_tf_adapter': LaunchConfiguration('use_zlio_tf_adapter'),
-            'use_world_vel_to_body': LaunchConfiguration('use_world_vel_to_body'),
-            'robot': LaunchConfiguration('robot'),
-            'ground': 'patchwork',
-            'local_frame': 'map',
-            'spin_speed': '0.0',
-            'gui': LaunchConfiguration('gui'),
-            'nav_rviz': LaunchConfiguration('nav_rviz'),
-        }.items(),
-    )
+    # 2026-12-23：直接 include 拆分后的子 launch（不再经过 bringup_sim）。
+    # 参数与原 bringup_sim 收到的一致：mode:=nav + lio:=none（外部里程计槽）+
+    # localization:=''（不启重定位器），TF/定位由本文件的 zlio 栈提供。
+    rm_nav_bringup_dir = get_package_share_directory('rm_nav_bringup')
+    common_args = {
+        'use_sim_time': LaunchConfiguration('use_sim_time'),
+        'world': LaunchConfiguration('world'),
+        'robot': LaunchConfiguration('robot'),
+        'mode': LaunchConfiguration('mode'),
+        'lio': LaunchConfiguration('lio'),
+        'localization': LaunchConfiguration('localization'),
+        'gravity': LaunchConfiguration('gravity'),
+        'local_frame': LaunchConfiguration('local_frame'),
+        'local_obstacle': LaunchConfiguration('local_obstacle'),
+        'global_obstacle': LaunchConfiguration('global_obstacle'),
+        'scan_band_min': LaunchConfiguration('scan_band_min'),
+        'planner': LaunchConfiguration('planner'),
+        'nav': LaunchConfiguration('nav'),
+        'map_name': LaunchConfiguration('map_name'),
+        'map_yaml': LaunchConfiguration('map_yaml'),
+        'gui': LaunchConfiguration('gui'),
+        'nav_rviz': LaunchConfiguration('nav_rviz'),
+        'mask_impl': LaunchConfiguration('mask_impl'),
+        'mask_input_topic': LaunchConfiguration('mask_input_topic'),
+        'use_zlio_tf_adapter': LaunchConfiguration('use_zlio_tf_adapter'),
+        'use_world_vel_to_body': LaunchConfiguration('use_world_vel_to_body'),
+        'use_minco_controller': LaunchConfiguration('use_minco_controller'),
+        'tf_stamp_ahead': LaunchConfiguration('tf_stamp_ahead'),
+        'spin_speed': LaunchConfiguration('spin_speed'),
+        'ground': LaunchConfiguration('ground'),
+        'sim_backend': LaunchConfiguration('sim_backend'),
+        'gazebo_offline': LaunchConfiguration('gazebo_offline'),
+        'robot_height': LaunchConfiguration('robot_height'),
+        'lidar_tilt_rpy': LaunchConfiguration('lidar_tilt_rpy'),
+        'robot11_visual': LaunchConfiguration('robot11_visual'),
+    }.items()
+
+    def _child(name):
+        return IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(rm_nav_bringup_dir, 'launch', name)),
+            launch_arguments=common_args)
+
+    guards = _child('guards.launch.py')
+    sim_world = _child('sim_world.launch.py')
+    perception = _child('perception.launch.py')
+    localization = _child('localization.launch.py')
+    navigation = _child('navigation.launch.py')
 
     # 分层状态监视器（stage_test:=none 时完全不启动）
     stage_ok = PythonExpression([
@@ -281,5 +315,6 @@ def generate_launch_description():
     guard = OpaqueFunction(function=_require_prior_grid)
     robot_guard = OpaqueFunction(function=_require_supported_robot)
 
-    return LaunchDescription([*decls, guard, robot_guard, intra_frame_env, sim, stage_monitor,
-                              zlio_stack])
+    return LaunchDescription([*decls, guard, robot_guard, intra_frame_env, guards,
+                              localization, sim_world, perception, navigation,
+                              stage_monitor, zlio_stack])

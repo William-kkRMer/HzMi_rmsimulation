@@ -373,6 +373,11 @@
   <!-- ⑤ 材质（纯观感，与默认模型同一套写法） -->
   <gazebo reference="base_link">
     <material>Gazebo/Orange</material>
+    <!-- ★ 2026-12-23：与 chassis/rigid 对齐 —— 轮子没有 collision（靠 base 的 0.6×0.6×0.3
+         盒接触地面），planar_move 直接驱动车体 ⇒ 接触摩擦必须压到 0.02（默认 1.0 会锁 yaw/
+         产生俯仰力矩）；再给软接触 kp/kd 抑制静止抖动。 -->
+    <mu1>0.02</mu1><mu2>0.02</mu2>
+    <kp>1e7</kp><kd>1e3</kd>
   </gazebo>
   <gazebo reference="turret_base">
     <material>Gazebo/Grey</material>

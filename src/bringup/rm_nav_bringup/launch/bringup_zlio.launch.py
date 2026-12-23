@@ -40,6 +40,29 @@ def _require_prior_grid(context, *args, **kwargs):
     return [LogInfo(msg='[zlio] 使用先验栅格图: ' + path)]
 
 
+def _require_supported_robot(context, *args, **kwargs):
+    """★ 2026-12-23：本链（zlio）只支持与 lio.yaml 外参一致的机器人模型。
+
+    zlio 的 sensor.body_from_lidar 是**正装**（rotation 单位四元数、translation 0.044）：
+    chassis / rigid / hzmirm 的雷达都在 IMU 上方 0.05 m、无相对旋转 ⇒ 成立；
+    robot11 的雷达/IMU 差 **30° 倾斜** ⇒ 必须用 robot11 专用 zlio 配置才可能对，现在没有
+    ⇒ 这里早失败，不静默算出错位姿。
+    """
+    from launch.substitutions import LaunchConfiguration
+    robot = (LaunchConfiguration('robot').perform(context) or '').strip()
+    if robot == 'robot11':
+        raise RuntimeError(
+            '[zlio] robot:=robot11 不能走 zlio 链：robot11 的雷达/IMU 安装差 30° 倾斜，\n'
+            '  而本链的 zlio 外参（third_party/z-localization/config/lio.yaml 的\n'
+            '  sensor.body_from_lidar）是正装（rotation 单位四元数、translation 0.044）⇒ 位姿会错。\n'
+            '  · 用 robot:=chassis（默认），或\n'
+            '  · robot11 改走 LIO 档：ros2 launch rm_nav_bringup bringup_sim.launch.py \\\n'
+            '      robot:=robot11 mode:=nav lio:=small_point_lio localization:=gicp ...\n'
+            '  · 或者给 zlio 做一份 robot11 专用的 body_from_lidar 后再启用本链。')
+    return []
+
+
+
 def generate_launch_description():
     args = {
         'world': 'RMUC2027',
@@ -256,5 +279,7 @@ def generate_launch_description():
 
     from launch.actions import OpaqueFunction
     guard = OpaqueFunction(function=_require_prior_grid)
+    robot_guard = OpaqueFunction(function=_require_supported_robot)
 
-    return LaunchDescription([*decls, guard, intra_frame_env, sim, stage_monitor, zlio_stack])
+    return LaunchDescription([*decls, guard, robot_guard, intra_frame_env, sim, stage_monitor,
+                              zlio_stack])

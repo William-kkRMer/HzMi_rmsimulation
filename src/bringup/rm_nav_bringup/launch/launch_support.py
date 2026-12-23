@@ -2462,3 +2462,46 @@ def _write_session_state(map_dir_path, payload):
         return False
 
 
+
+
+def _perception_param_subs(rm_nav_bringup_dir):
+    """按 robot 槽位选感知参数文件（唯一真源）：linefit/patchwork、可通行性判据、自击掩膜、近地剔除。
+
+    返回 `(segmentation_params, traversability_params_list, self_mask_params, near_ground_params)`；
+    元素都是惰性 Substitution 或路径列表，可在 launch 描述构建期安全调用。
+    给 bringup_sim 的 robot 收据 LogInfo 与 perception.launch.py 的节点 params 共用。
+    """
+    segmentation_params = _RobotSlotFile(
+        'linefit_ground_segmentation_ros',
+        ('config', 'segmentation_sim.yaml'),
+        error_hint='该文件属于本次新增的 robot 槽位：'
+                   'colcon build --symlink-install --packages-select '
+                   'linefit_ground_segmentation_ros 后重试；'
+                   '或去掉 robot:=<模型> 回到默认模型',
+        slot_map={'hzmirm': ('config', 'segmentation_sim_hzmirm.yaml'),
+                  'robot11': ('config', 'segmentation_sim_robot11.yaml'),
+                  'chassis': ('config', 'segmentation_sim_chassis.yaml')})
+    traversability_params = os.path.join(rm_nav_bringup_dir, 'config', 'traversability_criteria.yaml')
+    if os.path.isfile(traversability_params):
+        traversability_params_list = [traversability_params]
+    else:
+        print('[bringup_sim] ⚠ 找不到 %s ⇒ 地面分割节点用内置默认判据（同值）。'
+              '请 `colcon build --symlink-install --packages-select rm_nav_bringup` 后重试。'
+              % traversability_params)
+        traversability_params_list = []
+    self_mask_params = _RobotSlotFile(
+        'rm_nav_bringup',
+        ('config', 'traversability_self_mask.yaml'),
+        error_hint='该文件属于 Phase 4 的自击掩膜：'
+                   '`colcon build --symlink-install --packages-select rm_nav_bringup` 后重试；'
+                   '或删掉 launch 里这一路参数（回到"没有掩膜"的行为）',
+        slot_map={'robot11': ('config', 'traversability_self_mask_robot11.yaml'),
+                  'chassis': ('config', 'traversability_self_mask_chassis.yaml')})
+    near_ground_params = _RobotSlotFile(
+        'rm_nav_bringup',
+        ('config', 'traversability_near_ground.yaml'),
+        error_hint='该文件属于 2026-10-09 的近地剔除：'
+                   '`colcon build --symlink-install --packages-select rm_nav_bringup` 后重试；'
+                   '或删掉 launch 里这一路参数（回到"没有这一级"的行为）',
+        slot_map={'robot11': ('config', 'traversability_near_ground_robot11.yaml')})
+    return segmentation_params, traversability_params_list, self_mask_params, near_ground_params

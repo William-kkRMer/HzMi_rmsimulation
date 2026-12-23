@@ -43,6 +43,7 @@ _MAPPER_PARAMS_BY_WORLD,
 _MountExtrinsic,
 _MountReadout,
 _Nav2ParamsForSlot,
+_perception_param_subs,
 _P2lFrame,
 _PackageShareFile,
 _RobotSlotFile,
@@ -103,85 +104,8 @@ def generate_launch_description():
     #                 gravity_aligned_frame=""（点云在源头已重力对齐 ⇒ 该键不需要、也不能开）。
     #                 ⚠️ `livox_raise_m` 已从 launch 删除（冻结 0）；若用 scratch 生成器复现 B 方案，
     #                    那份 YAML 的 sensor_height 必须手工同步（0.2595 + raise），本 launch 不替改。
-    segmentation_params = _RobotSlotFile(
-        'linefit_ground_segmentation_ros',
-        ('config', 'segmentation_sim.yaml'),
-        error_hint='该文件属于本次新增的 robot 槽位：'
-                   'colcon build --symlink-install --packages-select '
-                   'linefit_ground_segmentation_ros 后重试；'
-                   '或去掉 robot:=<模型> 回到默认模型',
-        slot_map={'hzmirm': ('config', 'segmentation_sim_hzmirm.yaml'),
-                  'robot11': ('config', 'segmentation_sim_robot11.yaml'),
-                  'chassis': ('config', 'segmentation_sim_chassis.yaml')})
-    ########################## linefit_ground_segementation parameters end ############################
-
-    ########################## 可通行性判据（坡度/台阶）parameters start #############################
-    # ★ 2026-10-07：**单一真源**的阈值文件。它同时被：
-    #   ① 两个地面分割槽位（ground:=linefit / patchwork）当 ROS 参数文件读；
-    #   ② 离线出先验图的 tools/scripts/mapping/pcd_to_nav2_map.py 读（--criteria-file）。
-    #   ⇒ 实时代价图与先验图用同一套"局部地面高差 + 可行驶坡度"判据（缺陷 ③ 的修法）。
-    #   放在 rm_nav_bringup 自己的 share 下（不依赖任何新包的构建），所以任何槽位组合都能启动。
-    traversability_params = os.path.join(rm_nav_bringup_dir, 'config', 'traversability_criteria.yaml')
-    # 容错：若 install/ 里还没有这份文件（只改了源码没重建 rm_nav_bringup），**不要**让整条 launch 挂掉
-    # —— 节点的 C++ 兜底默认值与文件逐键相同（由 tools/scripts/regress/check_traversability_criteria.py
-    # 断言），但会少一层"单一真源"。所以这里打印一条可操作的告警并继续。
-    if os.path.isfile(traversability_params):
-        traversability_params_list = [traversability_params]
-    else:
-        print('[bringup_sim] ⚠ 找不到 %s ⇒ 地面分割节点用内置默认判据（同值）。'
-              '请 `colcon build --symlink-install --packages-select rm_nav_bringup` 后重试。'
-              % traversability_params)
-        traversability_params_list = []
-    ########################## 可通行性判据（坡度/台阶）parameters end #################################
-
-    ########################## 自击掩膜（self_mask）parameters start ##################################
-    # ★ 2026-10-07 Phase 4：**按 robot 槽位**选"自击掩膜"参数文件（同一套 _RobotSlotFile 机制）。
-    #   为什么需要：`robot:=robot11` 的雷达装在底盘凹槽里、360° 视场里最近的部件是云台
-    #   l10/l11（表面离雷达 0.116~0.139 m）⇒ Gazebo 实测 **28.6% 的点 r<0.12 m**（§11.2）。
-    #   这些近场自击点落在前瞻走廊的粗格 d=0 里 ⇒ 台阶残差被抬到 **0.164 m** ⇒ 限速器判成台阶
-    #   ⇒ **车停着也被压到速度表地板 0.60 m/s**（Phase 4 基线实测，§12）。
-    #   修法：判据层在建格**之前**把"落在机器人自己 collision 几何里、且离地 ≥3 cm"的点剔掉
-    #   （几何定义/证据/离线验证见 tools/scripts/regress/robot11_self_mask.py 与 §12）。
-    #   ⚠️ 只影响判据/限速：点云与 /segmentation/* 的**标签一个都不变**（自击是物理真实回波）。
-    #   默认文件 = `traversability_self_mask.yaml`（self_mask_enable: false）⇒ 默认模型/其它槽位
-    #   逐字节行为不变；只有 robot11 读 `traversability_self_mask_robot11.yaml`（开 + 113 个盒）。
-    self_mask_params = _RobotSlotFile(
-        'rm_nav_bringup',
-        ('config', 'traversability_self_mask.yaml'),
-        error_hint='该文件属于 Phase 4 的自击掩膜：'
-                   '`colcon build --symlink-install --packages-select rm_nav_bringup` 后重试；'
-                   '或删掉 launch 里这一路参数（回到"没有掩膜"的行为）',
-        slot_map={'robot11': ('config', 'traversability_self_mask_robot11.yaml'),
-                  'chassis': ('config', 'traversability_self_mask_chassis.yaml')})
-    ########################## 自击掩膜（self_mask）parameters end ####################################
-
-    ########################## 近地剔除（near_ground）parameters start ################################
-    # ★★ 2026-10-09：**按 robot 槽位**选"近地剔除"参数文件（同一套 _RobotSlotFile 机制）。
-    #   与自击掩膜（self_mask）是**两件不同的事**：
-    #     · self_mask   = "机器人自己的 collision 几何 / 近场死区"里的点（几何固定、与地面无关）；
-    #     · near_ground = `dz = z − 局部地面 ≤ 阈值` 的点（判据用**局部地面**判，与车体几何无关）。
-    #   为什么必须有这一级（robot11 实测，docs/tilted_lidar_fidelity.md §K）：
-    #     `/scan` 是**二维平盘**（LaserScan 没有高度）。nav2 的 `obstacle_layer` 先 `projectLaser`
-    #     （z 强行置 0）再 `transformLaserScanToPointCloud` 搬到代价图帧 ⇒ 每条波束在那个帧里的 z
-    #     **恒等于"那一帧传感器原点的 z"**（实测：948 条波束的 odom z 全在 [0.020, 0.089]，
-    #     `min_obstacle_height 0.0` 一条都不丢）⇒ **`min_obstacle_height` 在 2D 链路上没有逐点
-    #     高度可判**。唯一能在"投影成 2D 之前"用上高度的地方就是地面分割节点里的这一级。
-    #   不修的后果：近场地面点（水平 0.30–0.50 m）被投成 lethal 格 ⇒ 车心到最近 lethal 0.39 m
-    #     （只比本槽位 inscribed 0.3565 大 3~4 cm）⇒ 车半径圆内 ≥99 440/1000、free 仅 26
-    #     ⇒ RPP `detected collision ahead` ⇒ **目标被接受但车不走**。
-    #   默认文件 = `traversability_near_ground.yaml`（obstacle_near_ground_m: 0.0 = **关**）
-    #     ⇒ 默认模型 / 其它槽位**逐字节行为不变**；只有 robot11 读 robot11 那份（0.05）。
-    #   参数文件顺序仍是"后者覆盖前者"：本文件放在自击掩膜**之后**（两者键不同，顺序不影响结果，
-    #   放在后面只为让"最后一份是槽位专属"这条读法继续成立）。
-    near_ground_params = _RobotSlotFile(
-        'rm_nav_bringup',
-        ('config', 'traversability_near_ground.yaml'),
-        error_hint='该文件属于 2026-10-09 的近地剔除：'
-                   '`colcon build --symlink-install --packages-select rm_nav_bringup` 后重试；'
-                   '或删掉 launch 里这一路参数（回到"没有这一级"的行为）',
-        slot_map={'robot11': ('config', 'traversability_near_ground_robot11.yaml')})
-    ########################## 近地剔除（near_ground）parameters end ##################################
-
+    (segmentation_params, traversability_params_list,
+     self_mask_params, near_ground_params) = _perception_param_subs(rm_nav_bringup_dir)
     #################################### FAST_LIO parameters start ####################################
     # 参数已回归 fast_lio 包自身 config/（R1）
     fastlio_mid360_params = os.path.join(get_package_share_directory('fast_lio'), 'config', 'fastlio_mid360_sim.yaml')
@@ -1095,85 +1019,7 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('lio_sam')),
     )
 
-    bringup_imu_complementary_filter_node = Node(
-        package='imu_complementary_filter',
-        executable='complementary_filter_node',
-        name='complementary_filter_gain_node',
-        output='screen',
-        # 参数已回归 imu_complementary_filter 包 config/（R1）
-        parameters=[os.path.join(get_package_share_directory('imu_complementary_filter'), 'config', 'imu_filter_params.yaml')],
-        remappings=[
-            ('/imu/data_raw', '/livox/imu'),
-        ]
-    )
-
-    # ★ 2026-10-21（契约 §4.12，**按实车改约定**）：`robot11_mount:=sensor` 的
-    #   `gravity_aligned_frame: base_link` **覆盖文件已删除** —— 点云现在本来就是**水平**的
-    #   （`base_link→livox_frame` rpy=0、插件把点旋进这个帧），linefit 槽位那份
-    #   `segmentation_sim_robot11.yaml`（`sensor_height: 0.2595` + `gravity_aligned_frame: ""`）
-    #   的语义重新成立 ⇒ 与原 'plugin' 档走同一份参数文件。
-    # ★★ 2026-10-29（契约 §4.12.3，**实车分解**的最后一步）：驱动器那样的外参。
-    #   链路：`livox_physical`（物理斜 30°，mesh + 射线传感器都挂它）→ 插件发
-    #   `/livox/lidar_raw`（点表达在**斜的**物理系）→ 本节点旋 Rx(+30°)（= 安装倾角的逆）
-    #   → `/livox/lidar` + `frame_id=livox_frame`（**水平**数据帧）。
-    #   ⇒ 下游（linefit / p2l / LIO）看到的仍是水平的 `/livox/lidar`，数据链一字未改。
-    #   旋转默认**从 TF 读** `livox_frame←livox_physical`（唯一真源 = URDF 的 body_to_livox_physical）；
-    #   其它机器人模型没有 `/livox/lidar_raw`（插件仍直接发 `/livox/lidar`）⇒ 本节点是空转，无副作用。
-    bringup_livox_cloud_extrinsic_node = Node(
-        package='cloud_accumulator',
-        executable='livox_cloud_extrinsic',
-        name='livox_cloud_extrinsic',
-        output='screen',
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'input_topic': '/livox/lidar_raw',
-            'output_topic': '/livox/lidar',
-            'frame_id': 'livox_frame',
-            'source_frame': 'livox_physical',
-            'extrinsic_rpy': [0.523598775598293, 0.0, 0.0],
-            'use_tf': True,
-        }],
-    )
-
-    def _linefit_node(params, condition):
-        return Node(
-            package='linefit_ground_segmentation_ros',
-            executable='ground_segmentation_node',
-            output='screen',
-            # ★ 2026-09-23 修复：原来漏了 use_sim_time ⇒ 这个节点跑在**墙钟**上，而全链路（plugin/scan/
-            #   costmap/AMCL/tf）都是仿真钟。它的输出戳虽然抄自输入（所以看起来还好），但任何依赖
-            #   "本节点时钟"的逻辑（tf2 Buffer 的缓存窗口、超时判定）都会用错时间轴。
-            parameters=params,
-            condition=condition,
-        )
-
-    #   ↑ 与 2026-10-07 起的行为**逐个参数文件相同**。
-    # ★ 2026-10-06：地面分割槽位 ground（默认 linefit ⇒ 本节点照旧启动，行为不变）。
-    #   ⚠️ 历史（2026-10-09→2026-10-21）：曾有一个"`robot11_mount:=sensor` 专属、多一层
-    #   `gravity_aligned_frame: base_link` 覆盖文件"的互斥 linefit；该覆盖文件已随 §4.12 删除，
-    #   本文件现在只有 `linefit` 与 `gravity:=base` 两份互斥节点（见下）。
-    # ★★ 2026-10-21（契约 §4.14）：`gravity:=base` 的**第二份互斥 linefit**（同一个节点名/可执行
-    #   文件，只多一个 `gravity_aligned_frame: base_link` 覆盖键）。
-    #   为什么 base 档要它：base 档把"高度语义"放在 base_link —— linefit 的 sensor_height 是
-    #   "雷达在传感器系下离地高度"，只有先把点旋进 base_link（= 重力对齐的车体系）这个数才成立；
-    #   默认档（tf）点云本来水平 ⇒ 保持 `gravity_aligned_frame: ""`（参数表与今天逐字段相同）。
-    _linefit_common_params = [segmentation_params, *traversability_params_list, self_mask_params,
-                              near_ground_params, {'use_sim_time': use_sim_time}]
-    bringup_linefit_ground_segmentation_node = _linefit_node(
-        list(_linefit_common_params),
-        IfCondition(PythonExpression([
-            "'", LaunchConfiguration('ground'), "' == 'linefit' and '",
-            _Gravity(), "' != 'base'"])))
-    bringup_linefit_ground_segmentation_node_base = _linefit_node(
-        [*_linefit_common_params, {'gravity_aligned_frame': 'base_link'}],
-        IfCondition(PythonExpression([
-            "'", LaunchConfiguration('ground'), "' == 'linefit' and '",
-            _Gravity(), "' == 'base'"])))
-
-    # ★ 2026-10-06：ground:=patchwork —— 与上面 linefit 节点**同契约**的替代分割器。
-    #   参数文件用惰性 substitution 解析（_PackageShareFile）：这样"没构建过
-    #   patchwork_ground_segmentation 包"时，只要不选这个槽位，`--show-args` 与其它槽位组合
-    #   都不会被它挡住（理由见本文件顶部那段"描述构建期陷阱"）。
+    # ★ 2026-12-23：感知节点挪到 perception.launch.py（本文件只做编排）。
     # ★ 2026-11-06：T-DT 规划器的动态障碍 Mask 生产者（planner:=tdt 时自动启动）
     # ★★ 2026-11-08：Mask 输入默认改成 **zlio 的 /localization/lio_world_cloud**
     #   （已经是 map 系 ⇒ 不需要 TF；z 带按实测地面 z≈−0.14 校准到"离地 0.12~1.24 m"）。
@@ -1226,120 +1072,21 @@ def generate_launch_description():
             LaunchConfiguration('mask_impl'), "' == 'mask'"])),
     )
 
-    bringup_patchwork_ground_segmentation_node = Node(
-        package='patchwork_ground_segmentation',
-        executable='patchwork_ground_segmentation_node',
-        name='ground_segmentation',      # 与 linefit 节点同名（两者互斥 ⇒ 不会重名冲突）
-        output='screen',
-        parameters=[
-            # ★ 2026-10-30：按 robot 槽位选 patchwork 参数文件（linefit 同款 _RobotSlotFile）——
-            #   默认模型 sensor_height 0.226，起伏底盘 0.188（base_link 离地 0.098 + 雷达 0.09）。
-            _RobotSlotFile(
-                'patchwork_ground_segmentation',
-                ('config', 'ground_segmentation_sim.yaml'),
-                error_hint='该文件属于 patchwork 地面分割槽位：'
-                           '`colcon build --symlink-install --packages-select '
-                           'patchwork_ground_segmentation` 后重试；'
-                           '或去掉 ground:=patchwork 回到 linefit',
-                slot_map={'chassis': ('config', 'ground_segmentation_sim_chassis.yaml')}),
-            *traversability_params_list,
-            self_mask_params,
-            near_ground_params,
-            {'use_sim_time': use_sim_time}],
-        condition=LaunchConfigurationEquals('ground', 'patchwork'),
-    )
-
-    # ★ 2026-10-07 Phase 3：p2l **不需要**槽位专用参数了（默认那份一个字节都没改）。
-    #   为什么曾经想改：p2l 的 min_height/max_height 是在**点云自带帧**里量的高度带，
-    #   而雷达斜 30° ⇒ 那条带子在重力系里是斜的（1 m 处约 ±0.5 m 偏差、随方位变号）。
-    #   最终修法不在 p2l：Phase 3 把**点云本身**做成重力对齐的（livox_frame 的 rpy=0、
-    #   倾角搬到 <sensor><pose>，见 sentry_robot_robot11_sim.xacro 与 docs/robot_models.md §11）
-    #   ⇒ p2l 的高度带自动就是"离传感器的真高度"，且**保住了 target_frame="" 这个加固**
-    #   （不做 TF、不建 MessageFilter —— 2026-09-23 刻意避开的那类故障面）。
-    #   实测：robot:=robot11 的 /scan frame_id = livox_frame、10 Hz、有 >4 m 的波束。
-    #   ★ 2026-10-09：`robot11_mount:=sensor` 这一档不成立（点云真的在斜的传感器系里）⇒
-    #   只有这一档递进 `laserscan_params_sensor_frame.yaml`（**只含 `target_frame: base_link`**），
-    #   让 `/scan` 回到"重力对齐的水平面里的一圈"、`min/max_heights` 恢复"离地高度"语义。
-    #   代价与本仓 2026-09-23 的取舍（TF/MessageFilter 故障面）登记在 docs/tilted_lidar_fidelity.md §J。
-    # ★ 2026-10-27（契约 §4.15）：`robot11_mount` 已删除 ⇒ **只保留一份** p2l 节点。删除前
-    #   唯一合法值是 `sensor`，所以 `target_frame: base_link` 那份增量覆盖**一直是实际生效的**
-    #   （`!= 'sensor'` 的门在参数删除前就恒假）⇒ 现在去掉门，起进程的节点集合与删除前
-    #   逐字段相同（measurements §38 的 visited diff）。
-    def _p2l_node(extra_params):
-        return Node(
-            package='pointcloud_to_laserscan', executable='pointcloud_to_laserscan_node',
-            # 2026-10-30：p2l 吃 cloud_crop 的输出（车体已按几何盒子剔掉；其它 robot 是直通）
-            remappings=[('cloud_in',  ['/segmentation/obstacle_cropped']),
-                        ('scan',  ['/scan'])],
-            # 参数已回归 pointcloud_to_laserscan 包 config/（R1）
-            # ★ 2026-09-23 修复：同上，原来漏了 use_sim_time。p2l 内部用
-            #   `tf2_ros::Buffer(this->get_clock())` 建 TF 缓存，节点时钟是墙钟时缓存窗口走的是墙钟，
-            #   与消息里的仿真戳不在同一条时间轴上（本配置 target_frame==点云 frame，过滤器短路才没炸；
-            #   一旦改 target_frame 就会立刻表现为"整条 Talker 被丢光"）。
-            parameters=[os.path.join(get_package_share_directory('pointcloud_to_laserscan'),
-                                     'config', 'laserscan_params.yaml'),
-                        *extra_params,
-                        {'use_sim_time': use_sim_time}],
-            name='pointcloud_to_laserscan')
-
-    # 「点云在斜系」的唯一安装约定：`target_frame: base_link`（只含这一个键的增量覆盖文件）。
-    # ★ 2026-10-30：车体自身点的**几何裁剪**（cloud_crop，PCL CropBox 等价物）。
-    #   为什么：chassis 的车体顶面离雷达 1.2 cm，p2l 的 min_height 高度带会误伤 0.2 m 矮墙；
-    #   改成"点云层按 base_link 系的 AABB 剔车体" ⇒ p2l 的 min_height 可以放回"离地 2 cm"。
-    #   其它 robot 的 boxes 为空 ⇒ 节点只做直通（数据不变）。
-    # ★ 2026-10-30：车体盒的 z 下限从 -0.019 **扩到 -0.12**（base_link 系）——
-    #   覆盖"车体底下的整块体积"（含地面在车身投影内的点、轮子、以及车底）。
-    #   为什么：原来只剔 -0.019 以上，车身投影内的地面点（base 相对 ≈-0.098）留在
-    #   obstacle 里 ⇒ 地图/扫描里"车底下有残影"。车底投影内本来就不该有可行驶目标。
-    _crop_boxes = [-0.228, -0.223, -0.120, 0.228, 0.223, 0.078,
-                   -0.220, -0.155, -0.120, 0.220, -0.125, 0.078,
-                   -0.220, 0.125, -0.120, 0.220, 0.155, 0.078]
-
-    def _launch_cloud_crop(context):
-        robot = (LaunchConfiguration('robot').perform(context) or '').strip()
-        boxes = _crop_boxes if robot == 'chassis' else []
-        params = {
+    perception = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(rm_nav_bringup_dir, 'launch', 'perception.launch.py')),
+        launch_arguments={
             'use_sim_time': use_sim_time,
-            'input_topic': '/segmentation/obstacle',
-            'output_topic': '/segmentation/obstacle_cropped',
-            'target_frame': 'base_link',
-            # chassis 才裁剪；非 chassis 直通（enabled=false + 不传 boxes，
-            # 因为 launch_ros 不能传空 list 参数）
-            'enabled': robot == 'chassis',
-            # 近场圆柱：车体半对角 0.319 + 余量 ⇒ 0.36；覆盖"AABB 角落之外"的近场自击
-            'min_radius': 0.36 if robot == 'chassis' else 0.0,
-            'radius_z_min': -0.12,
-            'radius_z_max': 0.25,
-        }
-        # ★ 2026-12-23（**实测缺陷**）：空 list 参数在 launch_ros 里会被 evaluate_parameter_dict
-        #   变成 `()` 并在节点启动时报 TypeError ⇒ 非 chassis 槽位（默认 rigid / hzmirm /
-        #   robot11）整条 launch 起不来。改成**只在 chassis 时传 boxes**，其它槽位不传、
-        #   并传 enabled=false（cloud_crop_node 有该开关 ⇒ 原样转发，不裁剪）。
-        if boxes:
-            params['boxes'] = boxes
-        return [Node(
-            package='cloud_accumulator', executable='cloud_crop', name='cloud_crop',
-            output='screen',
-            parameters=[params])]
-
-    bringup_cloud_crop_node = OpaqueFunction(function=_launch_cloud_crop)
-    # ★ 2026-11-03：p2l 的 target_frame 跟着**派生帧**走（gravity:=tf ⇒ odom_level，与 YAML 相同；
-    #   gravity:=lio|base|raw ⇒ odom）。不改的话 `gravity:=lio` 下 YAML 里的 odom_level 不存在
-    #   ⇒ p2l 变换失败 ⇒ 没有 /scan ⇒ AMCL 没输入 ⇒ map→odom 永远不发。
-    bringup_pointcloud_to_laserscan_node = _p2l_node(
-        [_RobotSlotFile(
-            'pointcloud_to_laserscan',
-            ('config', 'laserscan_params_sensor_frame.yaml'),
-            error_hint='pointcloud_to_laserscan 参数文件缺失：'
-                       '`colcon build --symlink-install --packages-select '
-                       'pointcloud_to_laserscan` 后重试',
-            # 2026-10-30：chassis 用**专用 p2l 配置**：min_height = -0.068（= 世界高度 0.03 m）
-            #   ⇒ 地面 3 cm 以上的点全保留、矮墙完整；地面噪声由 3 cm 下界 + patchwork 兜住，
-            #   车体自击由 cloud_crop 的 AABB+圆柱剔。
-            slot_map={'chassis': ('config', 'laserscan_params_chassis.yaml')}),
-         # ★ 2026-11-03：**必须放在槽位文件之后** —— nav2/launch 的参数是"后者覆盖前者"，
-         #   放前面会被 YAML 里的 `target_frame: odom_level` 盖掉（实测就是这么被盖的）。
-         {'target_frame': _P2lFrame()}])
+            'robot': LaunchConfiguration('robot'),
+            'world': LaunchConfiguration('world'),
+            'ground': LaunchConfiguration('ground'),
+            'gravity': LaunchConfiguration('gravity'),
+            'local_frame': LaunchConfiguration('local_frame'),
+            'local_obstacle': LaunchConfiguration('local_obstacle'),
+            'mode': LaunchConfiguration('mode'),
+            'lio': LaunchConfiguration('lio'),
+        }.items(),
+    )
 
     bringup_LIO_group = GroupAction([
         GroupAction(
@@ -2706,17 +2453,7 @@ def generate_launch_description():
     ld.add_action(sc_level_frame_receipt)
     ld.add_action(sim_world)
     ld.add_action(start_lio_sam)
-    ld.add_action(bringup_imu_complementary_filter_node)
-    # 地面分割槽位：两个节点都进 LaunchDescription，但各自的 condition 保证**只有一个**真的被启动
-    #（⇒ /segmentation/obstacle 与 /segmentation/ground 恒定只有一个发布者）。
-    # 先有水平点云（/livox/lidar），再做分割/降采样
-    ld.add_action(bringup_livox_cloud_extrinsic_node)
-    ld.add_action(bringup_linefit_ground_segmentation_node)
-    # ★ 2026-10-21（§4.14）：gravity:=base 的 linefit（gravity_aligned_frame=base_link）；与上面互斥
-    ld.add_action(bringup_linefit_ground_segmentation_node_base)
-    ld.add_action(bringup_patchwork_ground_segmentation_node)
-    ld.add_action(bringup_cloud_crop_node)
-    ld.add_action(bringup_pointcloud_to_laserscan_node)
+    ld.add_action(perception)
     ld.add_action(bringup_LIO_group)
     
     # T1：ICP 模式的帧桥（由条件控制，仅 nav+icp+LIO 时生效）

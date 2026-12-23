@@ -14,12 +14,12 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
+from launch.actions import (DeclareLaunchArgument, GroupAction, IncludeLaunchDescription,
                             SetEnvironmentVariable, TimerAction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetRemap
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -236,12 +236,23 @@ def generate_launch_description():
         }.items(),
     )
 
+    # ★★ 2026-12-23（**TF 单发布者**）：zlio 后端自己还会发一条 `map→odom`（T_map_odom，
+    #   publisher_state.cpp: publishProjection，**不受** legacy.publish_tf 控制）。
+    #   我们的链是「静态 map→odom(identity) + 适配器 odom→base_link(= 后端 /localization/odometry
+    #   的 **map 系**位姿)」⇒ 后端那条 map→odom 也在时，tf2 会优先用动态的那条（Buffer 实测），
+    #   链变成 T_map_odom ∘ T_map_body ⇒ **校正量叠两次**（当前 x/y ~2 cm、yaw ~2°，
+    #   一旦重定位大跳就会错得很明显）。把后端的 /tf 改道到没人订阅的话题即可。
+    backend_tf_muted = GroupAction(actions=[
+        SetRemap(src='/tf', dst='/tf_zlio_backend_unused'),
+        backend,
+    ])
+
     # ★★ 2026-11-08（实测二分）：**zlio 节点必须在 nav2 起来之后再启动**。
     #   同一 launch 里先加 zlio_node（哪怕它立刻失败退出）会让 nav2 整栈不启动（实测 nav2=0，
     #   去掉前端后 nav2=3~5）。用 TimerAction 延后 60 s 启动 zlio 三个部件即可共存。
     # ★ 2026-11-08：位姿由 zlio 后端**自己发** `map→base_link`（output.legacy + body.frame=base_link），
     #   不再需要自建 TF 桥/静态对齐（已删除）。
-    zlio_stack = TimerAction(period=60.0, actions=[imu_prep, frontend, backend])
+    zlio_stack = TimerAction(period=60.0, actions=[imu_prep, frontend, backend_tf_muted])
 
     from launch.actions import OpaqueFunction
     guard = OpaqueFunction(function=_require_prior_grid)

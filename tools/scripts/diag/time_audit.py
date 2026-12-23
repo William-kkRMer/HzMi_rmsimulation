@@ -50,6 +50,7 @@ def main(path):
 
     cloud, imu, odom = [], [], []
     tf = collections.defaultdict(list)
+    tf_static = collections.defaultdict(int)
     has_clock = 0
 
     while r.has_next():
@@ -81,6 +82,10 @@ def main(path):
             for tr in m.transforms:
                 tf[f'{tr.header.frame_id}->{tr.child_frame_id}'].append(
                     tr.header.stamp.sec + tr.header.stamp.nanosec * 1e-9)
+        elif t == '/tf_static':
+            m = deserialize_message(d, TFMessage)
+            for tr in m.transforms:
+                tf_static[f'{tr.header.frame_id}->{tr.child_frame_id}'] += 1
         elif t == '/clock':
             has_clock += 1
 
@@ -133,12 +138,20 @@ def main(path):
         o = np.array(odom)
         print(f'   odom {len(o)} 条 | {o[0,0]:.3f} → {o[-1,0]:.3f} s')
 
+    if tf_static:
+        print('   TF 静态 (/tf_static): ' + ', '.join(sorted(tf_static)))
     for k, v in sorted(tf.items(), key=lambda kv: -len(kv[1])):
         s = np.array(v)
         print(f'   TF {k:34s} n={len(v):6d} | 戳 {s[0]:8.3f} → {s[-1]:8.3f} s')
-    parents = collections.Counter(k.split('->')[1] for k in tf)
-    bad = {f: n for f, n in parents.items() if n > 1}
+    all_edges = set(tf) | set(tf_static)
+    parents = collections.defaultdict(set)
+    for e in all_edges:
+        p, c = e.split('->')
+        parents[c].add(p)
+    bad = {c: sorted(ps) for c, ps in parents.items() if len(ps) > 1}
     print(f'   多父 frame: {bad if bad else "无（✓ TF 树干净）"}')
+    dup = sorted(set(tf) & set(tf_static))
+    print(f'   同一条边同时在 /tf 和 /tf_static: {dup if dup else "无（✓）"}')
 
 
 if __name__ == '__main__':

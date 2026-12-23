@@ -327,7 +327,7 @@
         <remapping>cmd_vel:=cmd_vel_chassis</remapping>
         <remapping>odom:=odom_ground_truth</remapping>
       </ros>
-      <update_rate>100</update_rate>
+      <update_rate>1000</update_rate>
       <publish_rate>10</publish_rate>
       <publish_odom>true</publish_odom>
       <publish_odom_tf>false</publish_odom_tf>
@@ -339,12 +339,27 @@
     </plugin>
   </gazebo>
 
-  <!-- ④ IMU 传感器：与默认模型同款（gazebo_ros_imu_sensor，100 Hz，帧名 imu_link，
+  <!-- ④ IMU 传感器：与默认模型同款（gazebo_ros_imu_sensor，200 Hz，帧名 imu_link，
         话题 /livox/imu）。上游没有任何 <sensor>。 -->
   <gazebo reference="imu_link">
     <sensor name="mid360_imu" type="imu">
       <always_on>true</always_on>
-      <update_rate>100</update_rate>
+      <update_rate>200</update_rate>
+        <!-- ★ 2026-12-23：与 chassis 模型对齐 —— MID-360 内置 IMU 200 Hz，
+             加 MID-360 量级噪声（陀螺 0.002 rad/s、加计 0.02 m/s²）。
+             之前只有 chassis 有；其他档位 IMU 100 Hz 且无噪声。 -->
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
       <plugin name="imu_plugin" filename="libgazebo_ros_imu_sensor.so">
         <ros>
           <namespace>/</namespace>

@@ -790,7 +790,7 @@
        livox_frame_joint，与上游重复）。改成把宏里那段 <sensor type="ray"> **逐字抄过来**、
        只把 <sensor name> 设成 `livox_frame`（插件用 <sensor name> 当点云 frame_id
        ⇒ header.frame_id = livox_frame，与本栈 `lidar_frame: livox_frame` 契约一致）。
-       射线参数与宏一致：水平 100 × 垂直 360、10 Hz、0.1–200 m、σ=2 mm、
+       射线参数与宏一致：水平 100 × 垂直 360、10 Hz、0.1–200 m、σ=2 cm、
        垂直 FOV −7.22°…+55.22°（这是本仓 mid360.xacro 的既有取值）。 -->
   <gazebo reference="livox_physical">
     <sensor type="ray" name="livox_physical">
@@ -822,7 +822,7 @@
           <noise>
             <type>gaussian</type>
             <mean>0.0</mean>
-            <stddev>0.002</stddev>
+            <stddev>0.02</stddev>
           </noise>
         </ray>
         <visualize>false</visualize>
@@ -837,7 +837,7 @@
              urdf/sensor 档 = `0 0 0`（倾角已经写在关节上，射线由 link 姿态带斜）。 -->
         <!-- 0 0 0：倾角改由 `body_to_livox_physical` 的关节 rpy 承担（2026-10-29） -->
         <tilt_rpy>0 0 0</tilt_rpy>
-        <samples>30000</samples>
+        <samples>20000</samples>
         <downsample>1</downsample>
         <csv_file_name>$(find ros2_livox_simulation)/scan_mode/mid360.csv</csv_file_name>
         <topic>/livox/lidar_raw</topic><!--【我们加的｜2026-10-09】`livox_mount:=sensor` 档才发下面这个元素（**写在行内**：
@@ -863,7 +863,7 @@
         <remapping>cmd_vel:=cmd_vel_chassis</remapping>
         <remapping>odom:=odom_ground_truth</remapping>
       </ros>
-      <update_rate>100</update_rate>
+      <update_rate>1000</update_rate>
       <publish_rate>10</publish_rate>
       <publish_odom>true</publish_odom>
       <publish_odom_tf>false</publish_odom_tf>
@@ -875,12 +875,27 @@
     </plugin>
   </gazebo>
 
-  <!-- ④ IMU 传感器：与默认模型同款（gazebo_ros_imu_sensor，100 Hz，帧名 imu_link，
+  <!-- ④ IMU 传感器：与默认模型同款（gazebo_ros_imu_sensor，200 Hz，帧名 imu_link，
        话题 /livox/imu）。上游没有任何 <sensor>。 -->
   <gazebo reference="imu_link">
     <sensor name="mid360_imu" type="imu">
       <always_on>true</always_on>
-      <update_rate>100</update_rate>
+      <update_rate>200</update_rate>
+        <!-- ★ 2026-12-23：与 chassis 模型对齐 —— MID-360 内置 IMU 200 Hz，
+             加 MID-360 量级噪声（陀螺 0.002 rad/s、加计 0.02 m/s²）。
+             之前只有 chassis 有；其他档位 IMU 100 Hz 且无噪声。 -->
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0.0</mean><stddev>0.002</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0.0</mean><stddev>0.02</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
       <plugin name="imu_plugin" filename="libgazebo_ros_imu_sensor.so">
         <ros>
           <namespace>/</namespace>

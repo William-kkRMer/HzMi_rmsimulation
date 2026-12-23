@@ -40,6 +40,10 @@ FakeVelTransform::FakeVelTransform(const rclcpp::NodeOptions & options)
     //     spin_speed≠0  且 chassis_yaw_zero=true  ⇒ 解耦但 w 恒 0（线速度照旧按 Δθ 旋转）
     this->declare_parameter<bool>("chassis_yaw_zero", false);
     this->get_parameter("chassis_yaw_zero", chassis_yaw_zero_);
+    // ★ 2026-12-23：TF 戳前瞻（秒）——由 launch 的 `tf_stamp_ahead` 统一喂给两条动态边；
+    //   默认 0.04 = 旧行为（nav2 costmap 激活时要求缓冲区里有 >= now 的数据）。
+    this->declare_parameter<double>("stamp_ahead", TF_STAMP_AHEAD_S);
+    this->get_parameter("stamp_ahead", stamp_ahead_);
 
   // TF broadcaster
   tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
@@ -154,7 +158,7 @@ void FakeVelTransform::publishTransform()
   //
   //   前瞻 40 ms 对位姿的代价：3 m/s 下 12 cm，远小于规划/控制精度需求。
   //   回退：把 TF_STAMP_AHEAD_S 改成 0.0 即恢复旧行为。
-  const double ahead = TF_STAMP_AHEAD_S;
+  const double ahead = stamp_ahead_;
   t.header.stamp = get_clock()->now() + rclcpp::Duration::from_seconds(ahead);
   t.header.frame_id = "base_link";
   t.child_frame_id = "base_link_fake";

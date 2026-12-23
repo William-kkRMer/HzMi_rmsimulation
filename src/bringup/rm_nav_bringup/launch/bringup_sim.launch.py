@@ -1259,6 +1259,27 @@ _LEGACY_GRAVITY_ALIASES = (
 )
 
 
+def _check_mode_contract(context):
+    """★ 2026-12-23：`mode` 是必填（mapping | slam_nav | nav），默认 '' 会让所有条件分支静默不成立。
+
+    本文件里大量节点 condition 是 `mode == 'nav'` / `'mapping'` / `'slam_nav'`；留空 ⇒
+    既不建图也不导航（看起来"起了但什么都没动"）。其中一处还用
+    `_Nav2ParamsForSlot._cfg(context, 'mode') or 'mapping'` 兜底，更掩盖问题。
+    这里在 t=0 明确报错（run_sim.sh / bringup_zlio / bringup_mode 都会自动传 mode）。
+    """
+    mode = str(context.launch_configurations.get('mode', '')).strip()
+    if mode not in ('mapping', 'slam_nav', 'nav'):
+        raise RuntimeError(
+            "[launch] mode 必须显式给出且为 mapping | slam_nav | nav（当前 %r）\n"
+            "  · nav      = 先建图后导航（还要指定 localization:=amcl|...；zlio 链除外）\n"
+            "  · mapping  = 纯建图（不起导航）\n"
+            "  · slam_nav = 边建图边导航\n"
+            "  例：ros2 launch rm_nav_bringup bringup_sim.launch.py mode:=nav "
+            "lio:=fastlio localization:=amcl" % mode)
+    return []
+
+
+
 def _check_gravity_contract(context):
     """★ 2026-10-21（§4.14）：`gravity` 的**组合检查 + t=0 收据**（OpaqueFunction）。
 
@@ -4204,7 +4225,8 @@ def generate_launch_description():
         # 再打开 5.0 复现小陀螺行为做对比实验。
         parameters=[os.path.join(get_package_share_directory('fake_vel_transform'), 'config', 'fake_vel_params.yaml'),
                     {'use_sim_time': use_sim_time,
-                     'spin_speed': spin_speed}]
+                     'spin_speed': spin_speed,
+                       'stamp_ahead': LaunchConfiguration('tf_stamp_ahead')}]
     )
 
     # ★★★ 2026-11-11：BIT/MINCO 档的速度桥
@@ -5069,6 +5091,7 @@ def generate_launch_description():
     #   位置：必须在 declare_LIO_cmd / declare_local_obstacle_cmd / 6 个别名声明**之后**
     #   （launch 的 DeclareLaunchArgument 按顺序生效），且在所有节点之前（t=0）。
     ld.add_action(OpaqueFunction(function=_check_gravity_contract))
+    ld.add_action(OpaqueFunction(function=_check_mode_contract))
     # ★ 2026-10-20：局部 2D scan 高度带下界（默认 −0.05；回滚 scan_band_min:=0.0，见 §26）
     ld.add_action(declare_scan_band_min_cmd)
     # ★ 2026-10-21：高度带静默过滤守卫（opt-in；默认 False ⇒ 不起节点，见 §17）

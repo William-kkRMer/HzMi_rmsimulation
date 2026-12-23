@@ -56,6 +56,10 @@ private:
   double base_link_angle_;
   float spin_speed_;
   bool chassis_yaw_zero_{false};   // true ⇒ 解耦但不下发底盘自转（w 恒 0）
+  // ★ 2026-12-23：TF 戳前瞻（秒）改为参数（原来硬编码 0.04）。
+  //   launch 的 `tf_stamp_ahead` 同时喂给本节点（base_link→base_link_fake）与
+  //   zlio_tf_adapter（odom→base_link）；链上最新可用时刻取较旧的那条 ⇒ 必须同值。
+  double stamp_ahead_{0.04};
 };
 
 }  // namespace fake_vel_transform

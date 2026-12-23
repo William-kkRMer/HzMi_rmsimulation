@@ -158,9 +158,13 @@ tracking:
   suspicious_angular_speed: 30.0
 recovery:
   # SUSPECT 围绕最后可信位置的候选搜索半径，单位为米。
-  suspect_search_radius: 30.0
+  # ★★★ 2026-11-18：30 → **10**。实测（20261118_015124）在 30 m 半径下
+  #   一次"恢复"跳了 **12.38 m / 174.5°** —— 场地 180° 旋转镜像（地图自相似 IoU 0.905）。
+  #   半径收到 10 m 后这类"跨半场"候选进不来。回退：30.0。
+  suspect_search_radius: 10.0
   # LOST 描述子候选的宽域搜索半径，单位为米；0 表示不限。
-  lost_search_radius: 35.0
+  # ★ 2026-11-18：35 → **12**（理由同上；LOST 时预测位置仍可信，不需要搜全图）。回退：35.0。
+  lost_search_radius: 12.0
   source:
     # 一次观测成立所需的最少因果点云帧数。
     min_frames: 2
@@ -247,7 +251,9 @@ uwb:
   # UWB 物理时刻到真实前端位姿端点的最大时间差，单位为秒。
   odom_sync_tolerance: 0.25
   # 以 UWB 位置召回先验关键帧的搜索半径，单位为米。
-  recovery_search_radius: 2.0
+  # ★ 2026-11-18：2.0 → **5.0**。我们喂的 UWB 是仿真真值（噪声 2 cm），
+  #   把以 UWB 位置召回关键帧的半径放大，让真值 UWB 能在丢失时把恢复拉回正确位置。
+  recovery_search_radius: 5.0
   # UWB 位置召回最多保留的先验关键帧数量。
   recovery_candidates: 8
   # 单次 UWB 高度观测或固定高度规范的标准差，单位为米。

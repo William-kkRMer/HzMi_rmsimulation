@@ -30,7 +30,16 @@ def resolve(path):
     for cand in (path, os.path.join(path, 'bag')):
         dbs = sorted(glob.glob(os.path.join(cand, '*.db3')), key=os.path.getmtime)
         if dbs:
-            return dbs[-1], '（没有 metadata.yaml：包可能还在录，或没收尾干净 ⇒ 直接读 db3）'
+            # ★★★ 2026-11-18：**绝不能直接读正在写的 db3**。
+            #   实测（20261118_015124）：直接只读打开正在录的 db3 ⇒ recorder 抛
+            #     SqliteException: database is locked
+            #   ⇒ 录制进程终止、包没有 metadata.yaml、整段包只留下前 24 s。
+            #   所以：没有 metadata.yaml 时，先把 db3 拷到 /tmp 再读（读拷贝不影响写入）。
+            import shutil, tempfile
+            copy_dir = tempfile.mkdtemp(prefix='zug_')
+            dst = os.path.join(copy_dir, os.path.basename(dbs[-1]))
+            shutil.copy2(dbs[-1], dst)
+            return dst, '（没有 metadata.yaml ⇒ 包可能还在录/未收尾；已**拷贝**一份再读，避免锁库把 recorder 弄崩）'
     return path, '（目录里既没有 metadata.yaml 也没有 .db3）'
 
 

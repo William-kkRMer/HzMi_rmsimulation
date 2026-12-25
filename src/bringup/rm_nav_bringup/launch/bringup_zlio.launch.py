@@ -137,7 +137,8 @@ def generate_launch_description():
         #   `/cmd_vel_chassis` 发零速，与控制器抢同一条话题（实测：车不动）。
         'use_world_vel_to_body': 'false',
         # ★ 2026-12-23：直连五个子 launch 后，以下参数从 bringup_sim 的默认/透传改为本文件显式声明
-        'mode': 'nav',
+          # ⚠️ 不要在 args 里声明 'mode'：bringup_mode.launch.py 用同名参数表示
+          #   tdt|bit|std 预设；本链场景 mode 固定为 nav（见 common_args）。
         'lio': 'none',              # 外部里程计槽：LIO 不启动
         'localization': '',         # 不启重定位器；位姿由 zlio 栈提供
         'gravity': 'tf',
@@ -167,7 +168,9 @@ def generate_launch_description():
         'use_sim_time': LaunchConfiguration('use_sim_time'),
         'world': LaunchConfiguration('world'),
         'robot': LaunchConfiguration('robot'),
-        'mode': LaunchConfiguration('mode'),
+          # ★ 2026-12-25：bringup_mode 的 mode 是 tdt/bit/std 预设；这里场景 mode 固定 nav，
+          #   不能透传 LaunchConfiguration('mode')，否则经 bringup_mode 启动会传成 tdt。
+          'mode': 'nav',
         'lio': LaunchConfiguration('lio'),
         'localization': LaunchConfiguration('localization'),
         'gravity': LaunchConfiguration('gravity'),

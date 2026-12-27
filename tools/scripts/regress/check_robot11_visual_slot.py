@@ -39,10 +39,10 @@ import sys
 import xml.etree.ElementTree as ET
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
-PKG = os.path.join(REPO, 'src/simulation/rm_sim/robot_models/robot11_description')
+PKG = os.path.join(REPO, 'src/rm_simulation/rm_sim/robot_models/robot11_description')
 MESHES = os.path.join(PKG, 'meshes')
-UPSTREAM = os.path.join(REPO, 'src/bringup/rm_nav_bringup/urdf/upstream/robot11.urdf')
-XACRO = os.path.join(REPO, 'src/bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro')
+UPSTREAM = os.path.join(REPO, 'src/rm_bringup/rm_nav_bringup/urdf/upstream/robot11.urdf')
+XACRO = os.path.join(REPO, 'src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro')
 
 #: `full` 档的整车三角形数（上游 12 个 STL 的实测值，见 inventory/mesh_inventory.json）
 FULL_TOTAL_FACES = 2821320

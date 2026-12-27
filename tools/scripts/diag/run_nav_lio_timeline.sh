@@ -22,7 +22,7 @@
 #        --goal -12.64 -0.31 --max-drive-sec 100 --post-goal-sec 25
 #   # 单变量 A/B：临时改真源里的若干键（跑完**自动还原 + diff 核对**）
 #   bash tools/scripts/diag/run_nav_lio_timeline.sh --tag f1 --domain 213 --port 11913 \
-#        --kv "$PWD/src/bringup/rm_nav_bringup/config/traversability_criteria.yaml:speed_limit_floor_mps=0.60"
+#        --kv "$PWD/src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml:speed_limit_floor_mps=0.60"
 #   # 不发目标（只看静止/起栈基线）
 #   bash tools/scripts/diag/run_nav_lio_timeline.sh --tag idle --domain 215 --port 11915 --no-goal
 #
@@ -53,10 +53,10 @@ WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 . "$WS/tools/scripts/lib/scoped_cleanup.sh"
 TAG=""; DOMAIN=211; PORT=11911; GOAL="-12.64 -0.31"; LOC="gicp"; NAV="mppi"; PLANNER="smac2d"
 LIO="small_point_lio"; WORLD="RMUC2026"; MAXDRIVE=100; POST=25; SETTLE=10; READY=300; HZ=50
-MAP_YAML="$WS/src/bringup/rm_nav_bringup/map/RMUC2026_v3_spl.yaml"
+MAP_YAML="$WS/src/rm_bringup/rm_nav_bringup/map/RMUC2026_v3_spl.yaml"
 EXTRA=""; NO_GOAL=0; OUT_ROOT="$WS/.tmp_lio_noimpact/out"; KVS=(); CKVS=()
-PARAMS_DIR="$WS/src/nav/rm_navigation/rm_navigation/params"
-CRITERIA="$WS/src/bringup/rm_nav_bringup/config/traversability_criteria.yaml"
+PARAMS_DIR="$WS/src/rm_nav/rm_navigation/rm_navigation/params"
+CRITERIA="$WS/src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml"
 
 while [ $# -gt 0 ]; do
   case "$1" in

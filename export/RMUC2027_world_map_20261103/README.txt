@@ -22,7 +22,7 @@ RMUC2027 仿真场地 + 当前使用的地图  (导出时间 2026-11-03)
   2) 放到本仓库对应位置（等价于现在的布局）:
        world/RMUC2027_world/   → src/rm_simulation/hzmi_rm_simulation/world/RMUC2027_world/
        world/RMUC2027_fence/   → src/rm_simulation/hzmi_rm_simulation/world/RMUC2027_fence/
-       map/RMUC2027_v2.*       → src/rm_nav_bringup/map/
+       map/RMUC2027_v2.*       → src/rm_bringup/rm_nav_bringup/map/
      ⚠ 原仓库里 world/RMUC2027_world/meshes/RMUC2027.stl 是**符号链接**，
        指向 src/rm_simulation/hzmi_rm_simulation/meshes/RMUC2027_world/meshes/RMUC2027.stl；
        本包里已改为**实体文件**，直接覆盖即可（或把链接重新指过去）。

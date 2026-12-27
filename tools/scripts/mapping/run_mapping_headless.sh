@@ -13,14 +13,14 @@
 # 用法（例：small_point_lio 建 RMUC2026 的先验图）：
 #   bash tools/scripts/mapping/run_mapping_headless.sh \
 #     --lio small_point_lio --tag spl --domain 93 --port 11503 \
-#     --map-yaml src/bringup/rm_nav_bringup/map/RMUC2026.yaml \
-#     --save-2d src/bringup/rm_nav_bringup/map/RMUC2026_spl \
-#     --final-pcd src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
+#     --map-yaml src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml \
+#     --save-2d src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl \
+#     --final-pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
 #
 #   # A/B：同一个 world 换 lio:=fastlio（**不要**给 --save-3d-raw 指到 PCD/<world>.pcd，
 #   # 否则会覆盖 STL 合成的那份资产；本脚本默认把 raw 落到 .tmp_cache 下）
 #   bash tools/scripts/mapping/run_mapping_headless.sh --lio fastlio --tag fastlio_ab \
-#     --domain 93 --port 11503 --map-yaml src/bringup/rm_nav_bringup/map/RMUC2026.yaml --no-save-3d
+#     --domain 93 --port 11503 --map-yaml src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml --no-save-3d
 #
 # 产物（全部路径都会打印）：
 #   <out-dir>/<tag>.log                     launch 全量日志
@@ -79,11 +79,11 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$LIO" ] || { echo "必须给 --lio <fastlio|pointlio|small_point_lio>"; exit 2; }
 [ -n "$TAG" ] || TAG="$LIO"
-[ -n "$MAP_YAML" ] || MAP_YAML="$WS/src/bringup/rm_nav_bringup/map/$WORLD.yaml"
+[ -n "$MAP_YAML" ] || MAP_YAML="$WS/src/rm_bringup/rm_nav_bringup/map/$WORLD.yaml"
 [ -n "$OUT_DIR" ] || OUT_DIR="$WS/.tmp_cache/mapping_$TAG"
-[ -n "$SAVE_2D" ] || SAVE_2D="$WS/src/bringup/rm_nav_bringup/map/${WORLD}_${TAG}"
+[ -n "$SAVE_2D" ] || SAVE_2D="$WS/src/rm_bringup/rm_nav_bringup/map/${WORLD}_${TAG}"
 [ -n "$SAVE_3D_RAW" ] || SAVE_3D_RAW="$OUT_DIR/raw/${WORLD}_${TAG}_raw.pcd"
-SPL_PCD_IN_TREE="$WS/src/localization/rm_localization/small_point_lio/pcd/scan.pcd"
+SPL_PCD_IN_TREE="$WS/src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd"
 
 mkdir -p "$OUT_DIR" "$(dirname "$SAVE_3D_RAW")" "/tmp/gzhome-$TAG"
 LOG="$OUT_DIR/$TAG.log"

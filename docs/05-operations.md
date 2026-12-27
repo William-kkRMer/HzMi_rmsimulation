@@ -164,10 +164,10 @@ nav2 全局规划把「障碍 + `robot_radius` 内切膨胀带」视为不可通
 
 ```bash
 # 检查"某个目标点从起点是否可达"（最常用）
-/usr/bin/python3 tools/check_map_reachable.py --map src/bringup/rm_nav_bringup/map/RMUL2026.yaml \
+/usr/bin/python3 tools/check_map_reachable.py --map src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml \
   --start 4.3 3.35 --goal 6.0 3.4
 # 让工具推荐一批可达且离墙够远的目标点
-/usr/bin/python3 tools/check_map_reachable.py --map src/bringup/rm_nav_bringup/map/RMUL2026.yaml --start 4.3 3.35
+/usr/bin/python3 tools/check_map_reachable.py --map src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml --start 4.3 3.35
 ```
 > `--start` 用**该场地 map 系**的起点：`RMUC/RMUL` 是 `0 0`，`RMUL2026` 是 `4.3 3.35`（依据见 §0.5）。
 > 工具还会报"地图被切成几块"——切成多块时，目标点跨块必然规划失败。
@@ -238,7 +238,7 @@ ros2 run tf2_ros tf2_echo map odom         # 有输出（≈AMCL 初值）
 ros2 topic hz /scan                        # 有稳定频率
 
 # 3) 先验可达性再发目标（§0.6，别靠眼估）
-/usr/bin/python3 tools/check_map_reachable.py --map src/bringup/rm_nav_bringup/map/RMUL.yaml --start 0 0 --goal 1.68 3.44
+/usr/bin/python3 tools/check_map_reachable.py --map src/rm_bringup/rm_nav_bringup/map/RMUL.yaml --start 0 0 --goal 1.68 3.44
 ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
 "{pose: {header: {frame_id: map}, pose: {position: {x: 1.68, y: 3.44, z: 0.0}, orientation: {w: 1.0}}}}" --feedback
 ```
@@ -344,19 +344,19 @@ tools/scripts/control/improved_teleop.sh      # 键盘遥控（建议速度慢�
 > ⚠️ **先备份**：`save_grid_map.sh` 会**覆盖** `map/RMUL2026.{pgm,yaml}`。
 
 ```bash
-cp src/bringup/rm_nav_bringup/map/RMUL2026.pgm  src/bringup/rm_nav_bringup/map/RMUL2026_official.pgm
-cp src/bringup/rm_nav_bringup/map/RMUL2026.yaml src/bringup/rm_nav_bringup/map/RMUL2026_official.yaml
+cp src/rm_bringup/rm_nav_bringup/map/RMUL2026.pgm  src/rm_bringup/rm_nav_bringup/map/RMUL2026_official.pgm
+cp src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml src/rm_bringup/rm_nav_bringup/map/RMUL2026_official.yaml
 
-# ① 栅格地图（map_saver_cli -f src/bringup/rm_nav_bringup/map/<world>）
+# ① 栅格地图（map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/<world>）
 tools/scripts/mapping/save_grid_map.sh
 
 # ② 位姿图（slam_toolbox 纯定位与 nav 模式 map_start_pose 都靠它）
 ros2 service call /slam_toolbox/serialize_map slam_toolbox/srv/SerializePoseGraph \
-  "{filename: 'src/bringup/rm_nav_bringup/map/RMUL2026'}"
+  "{filename: 'src/rm_bringup/rm_nav_bringup/map/RMUL2026'}"
 
 # ③ 点云底图（ICP 重定位用；路径由 bringup 按 world 自动设为 PCD/<world>.pcd）
 ros2 service call /map_save std_srvs/srv/Trigger
-ls -l src/bringup/rm_nav_bringup/map/RMUL2026.* src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd
+ls -l src/rm_bringup/rm_nav_bringup/map/RMUL2026.* src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd
 ```
 
 > ★ **2026-10-06 更省事的做法（推荐）**：起栈时给一个 `map_name:=<名字>`，走完直接
@@ -367,7 +367,7 @@ ls -l src/bringup/rm_nav_bringup/map/RMUL2026.* src/bringup/rm_nav_bringup/PCD/R
 
 建完图后**务必做两件事**：
 1. 用可达性工具确认全场连通、记下可用的测试目标点：
-   `tools/check_map_reachable.py --map src/bringup/rm_nav_bringup/map/RMUL2026.yaml --start 0 0`
+   `tools/check_map_reachable.py --map src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml --start 0 0`
 2. 新图是**出生点系**（与 RMUL/RMUC 一致）→ 把 `bringup_sim.launch.py` 里 `amcl_init_x/y` 的 **RMUL2026 也改成 `0.0`**
    （同时 `docs/smoke_test_runbook.md` §0.5 的表格要同步更新）。
 
@@ -378,9 +378,9 @@ ls -l src/bringup/rm_nav_bringup/map/RMUL2026.* src/bringup/rm_nav_bringup/PCD/R
 把它沿 z 切一层投影，就能直接得到 nav2/AMCL 能吃的 2D 栅格图（**不依赖 slam_toolbox/cartographer**）：
 
 ```bash
-/usr/bin/python3 tools/pcd_to_grid_map.py --pcd src/bringup/rm_nav_bringup/PCD/RMUL.pcd \
-  --out src/bringup/rm_nav_bringup/map/RMUL_frompcd --min-z 0.10 --max-z 0.50 \
-  --compare src/bringup/rm_nav_bringup/map/RMUL.yaml
+/usr/bin/python3 tools/pcd_to_grid_map.py --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL.pcd \
+  --out src/rm_bringup/rm_nav_bringup/map/RMUL_frompcd --min-z 0.10 --max-z 0.50 \
+  --compare src/rm_bringup/rm_nav_bringup/map/RMUL.yaml
 ```
 
 实跑验证（RMUL.pcd → 2D 图 vs slam_toolbox 的 `map/RMUL.pgm`）：
@@ -546,7 +546,7 @@ ros2 run tf2_tools view_frames                        # ★ 帧树：body 只能
 tools/scripts/mapping/save_grid_map.sh                                            # /map -> map/<world>.pgm+yaml
 ros2 service call /finish_trajectory cartographer_ros_msgs/srv/FinishTrajectory "{trajectory_id: 0}"
 ros2 service call /write_state cartographer_ros_msgs/srv/WriteState \
-  "{filename: 'src/bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
+  "{filename: 'src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
 # 可选：直接导出子图栅格
 ros2 service call /write_assets cartographer_ros_msgs/srv/WriteAssets "{stem: '/tmp/<world>_carto', image_format: 'png'}"
 ```
@@ -669,7 +669,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py world:=RMUL mode:=nav lio:=fast
 # 想对比"全局障碍来源"再叠加：global_obstacle:=stvl（默认）/ scan / none
 ```
 
-> 变体文件位置：`src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_{rpp,dwb,teb}.yaml`。
+> 变体文件位置：`src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_{rpp,dwb,teb}.yaml`。
 > **比较控制器时要固定其他维度**（同一场地/同一 LIO/同一重定位/同一 `spin_speed`/同一目标点），
 > 否则比出来的差异不归控制器。
 
@@ -942,7 +942,7 @@ python3 tools/scripts/regress/nav_smoke_regression.py --goal 1.0 -1.0 --no-prech
 | `New subscription discovered on topic '/scan', requesting incompatible QoS` | ① costmap `obstacle_layer` 默认 reliable，而 `/scan` 是 best-effort；②**残留的上一轮进程/RViz** 用旧参数（reliable）订阅 | ① **已于 2026-09 修复**：三份 `nav2_params_sim_{rpp,dwb,teb}.yaml` 的 scan 源加了 `reliability_policy/qos_policy: best_effort`；② 跑之前先执行 §0.2 清理；③ 用 `ros2 topic info /scan --verbose` 看清订阅者，本仓库内 `nav2.rviz` 对 `/scan`、`/particle_cloud` 都声明的是 **Best Effort**（与 best-effort 发布方兼容），这条告警多为 RViz 启动瞬间的瞬态，不影响链路 |
 | `tf2_echo map odom` 报 `Invalid frame ID "map" ... frame does not exist`，但 `/map` 有数据 | **amcl 还没发布 `map→odom`**：缺 `/scan`、或初值未知、或地图未收到 —— 三者任一都会导致 `map` 帧不存在（源码级解释与实测见 §9.2） | 先 `ros2 topic hz /scan`；再 `ros2 param get /amcl set_initial_pose`；再确认 amcl 日志有 `Received a W X H map` 与 `Setting pose (...)` |
 | `global_obstacle:=scan` 下 global 图上出现幽灵障碍（规划绕开不存在的东西） | 照抄了 local 的 `raytrace_max_range: 6.0`，而 global 是**全图**（13×10 m）→ 6 m 以外的旧标记永不被清除 | **2026-09 已修**：global 的 scan 源量程改为 **10.0 m**（与 p2l 的 `range_max` 对齐）—— 原则是「扫描能看到多远，就要能清多远」 |
-| **RViz 里一开始就有很完整的地图**，不是慢慢扫出来的 | nav 模式下那是 `map_server` 加载的**磁盘既有 pgm**（`src/bringup/rm_nav_bringup/map/<world>.pgm`），不是实时建图 | 正常。想看实时建图用 `mode:=mapping`（slam_toolbox/cartographer）；nav 模式要判断定位对不对，看 **scan/costmap 与这张地图的墙体是否重合** |
+| **RViz 里一开始就有很完整的地图**，不是慢慢扫出来的 | nav 模式下那是 `map_server` 加载的**磁盘既有 pgm**（`src/rm_bringup/rm_nav_bringup/map/<world>.pgm`），不是实时建图 | 正常。想看实时建图用 `mode:=mapping`（slam_toolbox/cartographer）；nav 模式要判断定位对不对，看 **scan/costmap 与这张地图的墙体是否重合** |
 | costmap 刷屏 `Sensor origin at (x,y) is out of map bounds`（数值在 spawn 坐标与 LIO 估计间跳变） | **同一 `odom` 有两个来源**：Gazebo 真值 + LIO 都发到 `/odom`，`lio_tf_adapter` 交替收到两者 → `odom→base_link` 抖动 | **已于 2026-09 修复**：`sentry_robot_sim.xacro` 把 Gazebo 真值 remap 到 **`/odom_ground_truth`**（`publish_odom_tf=false`），`/odom` 由 LIO 独占。对比真值请看 `/odom_ground_truth` |
 | RViz 报 `Message Filter dropping message ... queue is full` 且退出时 `rviz2 exit code -11` | RViz 在高频 TF/点云负载下丢帧，退出时崩溃（常见现象，不影响仿真链路） | 可先 `nav_rviz:=False` 验证导航链路；或减少 RViz 中 PointCloud2/STVL 显示项 |
 | **发目标后车不走**，`/cmd_vel` 长时间只有 `linear.x: -0.05`（偶尔 `0` + 角速度） | `-0.05` = nav2 自带 BT `BackUp` 的 `backup_speed="0.05"`（见 `/opt/ros/humble/share/nav2_bt_navigator/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml`）→ **BT 进了恢复行为循环**（清代价地图→Spin→Wait→BackUp 轮转），说明 `ComputePathToPose` 或 `FollowPath` 连续失败 | 按顺序查：① 终端 A 里 `planner_server` / `controller_server` 的 WARN/ERROR（**最直接**，会写明原因）；② `ros2 topic echo /plan --once --field poses`（空=规划失败）；③ `ros2 topic echo /odom_ground_truth --field pose.pose.position --once` 与 `/amcl_pose` 对比（RMUL2026 的 map 系=世界系，两者必须接近）；④ `spin_speed:=0.0` 重跑（见 §0.4.1） |
@@ -1852,9 +1852,9 @@ B 只多一行环境变量：`export GZ_SENSOR=native`。
 
 ### 建图（mode:=mapping）
 ```bash
-ros2 run nav2_map_server map_saver_cli -f src/bringup/rm_nav_bringup/map/RMUC2027_gz
+ros2 run nav2_map_server map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/RMUC2027_gz
 python3 tools/scripts/mapping/compare_2d_maps.py \
-  src/bringup/rm_nav_bringup/map/RMUC2027_v2.pgm src/bringup/rm_nav_bringup/map/RMUC2027_gz.pgm
+  src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.pgm src/rm_bringup/rm_nav_bringup/map/RMUC2027_gz.pgm
 ```
 判据：**墙不歪、通道不糊**；与 v2 的差异主要在"墙厚"而不是"整片错位"。
 
@@ -1863,7 +1863,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 ros2 launch rm_nav_bringup bringup_sim.launch.py sim_backend:=gz world:=RMUC2027 mode:=nav \
   lio:=small_point_lio gravity:=tf localization:=beluga nav:=mppi planner:=smac2d \
   ground:=patchwork local_obstacle:=stvl global_obstacle:=stvl robot:=chassis \
-  gui:=True map_yaml:=$HOME/HzMi_rmsimulation/src/bringup/rm_nav_bringup/map/RMUC2027_v2.yaml
+  gui:=True map_yaml:=$HOME/HzMi_rmsimulation/src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.yaml
 ```
 判据：能到第一个目标点、`/plan` 有输出、不出现 `Resulting plan has 0 poses`。
 
@@ -1937,7 +1937,7 @@ cd ~/HzMi_rmsimulation && source install/setup.bash
 
 # 2D 建图用 15000 射线（RTF≈0.69；2D 不需要堆点）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="15000"/' \
-  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 
 ros2 launch rm_nav_bringup bringup_sim.launch.py \
   world:=RMUC2027 map_name:=RMUC2027_v5 mode:=mapping \
@@ -1949,12 +1949,12 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \
 
 # ---- 保存：**车停稳、launch 仍开着**时另开终端执行 ----
 #      -f 的名字必须 == map_name（否则后面 nav 的 map_yaml 对不上）
-ros2 run nav2_map_server map_saver_cli -f src/bringup/rm_nav_bringup/map/RMUC2027_v5
+ros2 run nav2_map_server map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5
 tools/scripts/mapping/map_archive.sh save --name RMUC2027_v5 --world RMUC2027
 
 # ---- 验收 2D 图 ----
 python3 tools/scripts/mapping/compare_2d_maps.py \
-  src/bringup/rm_nav_bringup/map/RMUC2027_v2.pgm src/bringup/rm_nav_bringup/map/RMUC2027_v5.pgm
+  src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.pgm src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5.pgm
 #   看墙有没有变厚/重影；差异越小越好（v2 = 已知可用那版）
 #   另可查关键通道是否通 —— 见文末「附 B · 通道抽查」
 
@@ -1967,7 +1967,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 
 # 3D 用 30000 射线（点多；RTF≈0.49，慢但可接受）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="30000"/' \
-  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 export LIVOX_INTRA_FRAME_TIME=1        # ★ 逐点时间（必须在**起仿真前** export，否则点云不带 offset_time）
 
 # ---- 终端 1：仿真 + 2D 后端（只为栈完整/TF；本段不保存 2D）----
@@ -2013,13 +2013,13 @@ python3 tools/scripts/diag/pcd2ply.py export/lio_sam_pcd/merged.pcd
 CloudCompare export/lio_sam_pcd/merged.ply        # 可选：与旧图做 Cloud/Cloud Dist
 
 # ---- 达标后落盘成代码认的名字（launch 的 pcd_path = PCD/<map_name>.pcd）----
-cp export/lio_sam_pcd/merged.pcd src/bringup/rm_nav_bringup/PCD/RMUC2027_v5.pcd
+cp export/lio_sam_pcd/merged.pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2027_v5.pcd
 
 # ---- 用**同一份 bag** 建 SC 库 ----
 BAG=$(ls -dt ~/HzMi_rmsimulation/bag/raw3d_* | head -1); echo "用 bag: $BAG"
 ros2 run scan_context_relocalizer build_sc_db -- \
   --bag "$BAG" --world RMUC2027 \
-  --out src/bringup/rm_nav_bringup/PCD/RMUC2027_v5_sc_db.npz --min-move 0.35
+  --out src/rm_bringup/rm_nav_bringup/PCD/RMUC2027_v5_sc_db.npz --min-move 0.35
 
 
 # ##############################################################################
@@ -2027,12 +2027,12 @@ ros2 run scan_context_relocalizer build_sc_db -- \
 # ##############################################################################
 # ⚠️ 输出前缀必须和 A 段不同（否则覆盖 A 段的图，无法对比）
 python3 tools/scripts/mapping/pcd_to_nav2_map.py \
-  --pcd src/bringup/rm_nav_bringup/PCD/RMUC2027_v5.pcd \
-  --out src/bringup/rm_nav_bringup/map/RMUC2027_v5_from3d
+  --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2027_v5.pcd \
+  --out src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5_from3d
 
 # 对比后再决定用哪张（差异小 ⇒ 可用 3D 派生版，对坡更"懂"）
 python3 tools/scripts/mapping/compare_2d_maps.py \
-  src/bringup/rm_nav_bringup/map/RMUC2027_v5.pgm src/bringup/rm_nav_bringup/map/RMUC2027_v5_from3d.pgm
+  src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5.pgm src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5_from3d.pgm
 
 
 # ##############################################################################
@@ -2040,7 +2040,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 # ##############################################################################
 # 导航回 15000 射线（RTF 0.69）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="15000"/' \
-  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 
 # ---- D1. 2D 定位（最稳，先跑这档）----
 #   gravity:=tf 与 A/B 段一致（odom_level 的 z 原点=地面）。
@@ -2052,7 +2052,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \
   nav:=mppi planner:=smac2d ground:=patchwork \
   local_obstacle:=stvl global_obstacle:=stvl robot:=chassis \
   spin_speed:=0.0 nav_rviz:=True gui:=True gazebo_offline:=True \
-  map_yaml:=$HOME/HzMi_rmsimulation/src/bringup/rm_nav_bringup/map/RMUC2027_v5.yaml
+  map_yaml:=$HOME/HzMi_rmsimulation/src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5.yaml
 
 # ---- D2. 3D 定位（B 段验收通过后用）----
 #   读 PCD/<map_name>.pcd + PCD/<map_name>_sc_db.npz（已核对 launch 的 name_v 语义）
@@ -2063,7 +2063,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \
   nav:=mppi planner:=smac2d ground:=patchwork \
   local_obstacle:=stvl global_obstacle:=stvl robot:=chassis \
   spin_speed:=0.0 nav_rviz:=True gui:=True gazebo_offline:=True \
-  map_yaml:=$HOME/HzMi_rmsimulation/src/bringup/rm_nav_bringup/map/RMUC2027_v5.yaml
+  map_yaml:=$HOME/HzMi_rmsimulation/src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5.yaml
 
 
 # ##############################################################################
@@ -2085,8 +2085,8 @@ ros2 run tf2_ros tf2_echo map odom                          # 这个**会**变�
 # ##############################################################################
 python3 - <<'PY'
 import numpy as np, yaml
-y=yaml.safe_load(open('src/bringup/rm_nav_bringup/map/RMUC2027_v5.yaml'))
-with open('src/bringup/rm_nav_bringup/map/'+y['image'],'rb') as f:
+y=yaml.safe_load(open('src/rm_bringup/rm_nav_bringup/map/RMUC2027_v5.yaml'))
+with open('src/rm_bringup/rm_nav_bringup/map/'+y['image'],'rb') as f:
     f.readline(); tok=[]
     while len(tok)<3:
         ln=f.readline()
@@ -2189,7 +2189,7 @@ STL→OBJ 再采样是常见流程；**但它不会替你解决采样问题**。
 
 ```bash
 python3 tools/scripts/diag/mesh_to_pcd.py \
-  src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
+  src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
   -o PCD/RMUC2027_cad.pcd --points 1500000 --voxel 0.05
 ```
 
@@ -2223,8 +2223,8 @@ python3 tools/scripts/diag/pcd_quality.py .tmp_cache/RMUC2027_cad.pcd
 
 ```bash
 python3 tools/scripts/diag/mesh_to_pcd.py \
-  src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
-  -o src/bringup/rm_nav_bringup/PCD/RMUC2027_cad.pcd \
+  src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
+  -o src/rm_bringup/rm_nav_bringup/PCD/RMUC2027_cad.pcd \
   --points 4000000 --voxel 0.03 --zmin -0.30 --zmax 2.80
 # → 378666 三角形 → 4.0M 采样 → 0.03 m 体素 → **1 356 637 点 / 15.5 MB**
 ```
@@ -2362,12 +2362,12 @@ ros2 run backend build_pcd_map_bundle   --input CAD.pcd --out-bundle prior_map  
 
 ```bash
 # ① 2D 栅格（nav2/AMCL 用）—— 它订阅 /map，cartographer 正好发在 /map
-tools/scripts/mapping/save_grid_map.sh          # = map_saver_cli -f src/bringup/rm_nav_bringup/map/RMUL2026
+tools/scripts/mapping/save_grid_map.sh          # = map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/RMUL2026
 
 # ② pbstream（cartographer 纯定位用；两条原生服务，见 runbook §5）
 ros2 service call /finish_trajectory cartographer_ros_msgs/srv/FinishTrajectory "{trajectory_id: 0}"
 ros2 service call /write_state cartographer_ros_msgs/srv/WriteState \
-  "{filename: 'src/bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
+  "{filename: 'src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
 
 # ③ 3D 点云（ICP 纯定位用；需要 LIO 还在跑）
 tools/scripts/mapping/save_pcd.sh               # = ros2 service call /map_save std_srvs/srv/Trigger
@@ -2381,14 +2381,14 @@ tools/scripts/mapping/save_pcd.sh               # = ros2 service call /map_save 
 - 详见 `docs/issues_and_findings.md` §3.0。
 
 **建图参数（本次定稿，见 `cartographer.lua`）**：`hit 0.68 / miss 0.49 / num_range_data 3000 /
-min_probability_to_clear 0.80`（最后一项需要 `src/localization/rm_localization/cartographer/` 这份 fork 核心）。
+min_probability_to_clear 0.80`（最后一项需要 `src/rm_localization/rm_localization/cartographer/` 这份 fork 核心）。
 
 ### 落盘踩坑：`Failed to write map ... Magick: Unable to open file (.../RMUL2026.pgm)`
 
 **不是权限问题**（我已实测 `map/RMUL2026.pgm` 是 `-rw-rw-r--` 可写）。真因：`tools/scripts/{mapping,control}/*.sh`
 里的 `PROJECT_ROOT` 少算了一层 —— 这些脚本原来在仓库根目录的 `scripts/` 下（`../..` 正好是根），
 2026-09 合并进 `tools/scripts/` 后**深度多了一层**，`${SCRIPT_DIR}/../..` 算出来是 `.../HzMi_rmsimulation/tools`，
-于是 `map_saver_cli -f src/bringup/rm_nav_bringup/map/RMUL2026` 实际指向 `tools/src/bringup/rm_nav_bringup/map/...`（不存在）
+于是 `map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/RMUL2026` 实际指向 `tools/src/rm_bringup/rm_nav_bringup/map/...`（不存在）
 ⇒ ImageMagick 报 `Unable to open file`，而 `map_saver` 只打 `Failed to save the map`。
 
 **已修**（2026-09-23）：`start_sentinel.sh` / `improved_teleop.sh` / `save_pcd.sh` / `save_grid_map.sh`
@@ -2399,14 +2399,14 @@ min_probability_to_clear 0.80`（最后一项需要 `src/localization/rm_localiz
 
 | 资产 | 路径 | 大小/体检 |
 |---|---|---|
-| 2D 栅格 | `src/bringup/rm_nav_bringup/map/RMUL2026.pgm` + `.yaml` | 249×173 @0.05 m；**占据 8.6% / 自由 79.4% / 未知 12.0%** ⇒ 可用底图（此前"全灰"时未知占绝大多数）|
+| 2D 栅格 | `src/rm_bringup/rm_nav_bringup/map/RMUL2026.pgm` + `.yaml` | 249×173 @0.05 m；**占据 8.6% / 自由 79.4% / 未知 12.0%** ⇒ 可用底图（此前"全灰"时未知占绝大多数）|
 | 旧图备份（世界系） | `map/RMUL2026_world_backup.pgm` + `.yaml` | 覆盖前先备份 |
 | pbstream | `map/RMUL2026.pbstream` | **1.73 MB**（原先是 526 B 空壳）⇒ cartographer 纯定位可用 |
-| 3D 点云 | `src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd` | 53164 点 / 1.70 MB |
+| 3D 点云 | `src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd` | 53164 点 / 1.70 MB |
 
 **建图配置**：`mode:=mapping` + `lio:=fastlio` + `mapper:=cartographer`；
 `hit 0.68 / miss 0.49 / num_range_data 3000 / min_probability_to_clear 0.80`（最后一项依赖
-`src/localization/rm_localization/cartographer/` 这份 fork 核心）。
+`src/rm_localization/rm_localization/cartographer/` 这份 fork 核心）。
 
 **⚠️ 坐标系（落盘后必须做的一步）**：新 `.yaml` 的 `origin: [-2.2, -3.15, 0]` 是**出生点相对系**，
 与旧图（世界系 `[2.68, 0.228]`）差 ≈`(4.3, 3.35)`。⇒ 用新图做导航/定位前，把
@@ -2415,7 +2415,7 @@ min_probability_to_clear 0.80`（最后一项需要 `src/localization/rm_localiz
 
 **⚠️ PCD 落盘路径的坑**：`save_pcd.sh`/`/map_save` 由 LIO 节点写盘，实际落在
 `install/rm_nav_bringup/share/rm_nav_bringup/PCD/RMUL2026.pcd`（install 树，`rm -rf build install` 就没了）。
-本次已手动复制到 `src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd`；以后存完记得 `cp` 一次（或把
+本次已手动复制到 `src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd`；以后存完记得 `cp` 一次（或把
 `fastlio_mid360_sim.yaml` 的 `pcd_save`/`map_file_path` 指到 `src/` 下的绝对路径）。
 
 ## ✅ nav 模式（先建图后导航）验收 gate —— 2026-09-23 实测
@@ -2477,7 +2477,7 @@ ros2 launch rm_nav_bringup bringup_mode.launch.py preset:=std     # 原版 nav2�
 |---|---|---|
 | `PRESET` | 走 `bringup_mode.launch.py` 的规划/控制预设（tdt/bit/std） | `PRESET=std` |
 | `MODE` | 旧名，等价于 `PRESET`（保留兼容） | `MODE=std` |
-| `MAP_YAML` | 换静态地图（绝对路径）| `MAP_YAML=$PWD/src/bringup/rm_nav_bringup/map/RMUC2027_cad.yaml` |
+| `MAP_YAML` | 换静态地图（绝对路径）| `MAP_YAML=$PWD/src/rm_bringup/rm_nav_bringup/map/RMUC2027_cad.yaml` |
 | `UWB=1` | 起 `/odom_ground_truth → /uwb_pose` 桥 + 换后端配置 | `UWB=1` |
 | `BACKEND_CONFIG` | 换 zlio 后端配置 | `BACKEND_CONFIG=tools/configs/zlio_backend_sim_uwb.yaml` |
 | `GZ_CORES` / `GZCLIENT_CORES` | 绑核 | `GZ_CORES=0-7 GZCLIENT_CORES=8-11` |
@@ -2488,7 +2488,7 @@ ros2 launch rm_nav_bringup bringup_mode.launch.py preset:=std     # 原版 nav2�
 
 ```bash
 # ① STL/网格 → 点云（双面 CAD 必须 --drop-downward，否则地面/平台被判成障碍）
-python3 tools/scripts/diag/mesh_to_pcd.py src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
+python3 tools/scripts/diag/mesh_to_pcd.py src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
     -o .tmp_diag/gridmap/cad.pcd --points 8000000 --voxel 0.02 --drop-downward
 
 # ② 点云 → 栅格（默认判据 = clearance 车高带；坡/低矮空间可走）
@@ -2500,7 +2500,7 @@ python3 tools/scripts/mapping/pcd_to_nav2_map.py --pcd .tmp_diag/gridmap/cad.pcd
 **★ 3.1 最容易错的地方：origin**
 CAD 网格的坐标原点和仿真世界原点**不一致**（RMUC2027 实测差 `(-5.90, -2.72)`）。
 不修的话机器人出生点会落在墙里（实测 ±1 m 内 48% 是障碍；修完 1%）。
-判据：拿生成的图与 `src/bringup/rm_nav_bringup/map/RMUC2027_v2_thick1.pgm` 比，
+判据：拿生成的图与 `src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2_thick1.pgm` 比，
 **基准墙漏判率 <30% 才算对齐**（`map_check.py` 会直接给结论）。
 
 ```bash
@@ -2521,7 +2521,7 @@ python3 tools/scripts/mapping/thicken_thin.py --in 图.pgm --out 图_thick.pgm -
 MAP_YAML=$PWD/图.yaml ./tools/scripts/run_sim.sh
 ```
 
-**当前默认图**：`src/bringup/rm_nav_bringup/map/RMUC2027_cad.yaml`（origin `-20.40 / -9.62`，人工 P 过）。
+**当前默认图**：`src/rm_bringup/rm_nav_bringup/map/RMUC2027_cad.yaml`（origin `-20.40 / -9.62`，人工 P 过）。
 
 ## 4. 日志与事后分析
 

@@ -9,14 +9,14 @@
     （见 `docs/worlds.md` §2~§4）；给另一份 STL 时不需要再改任何一行代码。
 
 产出（相对 `--out-root`，默认 = 本仓库根；`--out-root /tmp/x` 可写到临时目录做回归）
-    1. `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/<NAME>_world/`
+    1. `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/<NAME>_world/`
            `meshes/<NAME>.stl`（输入的逐字节拷贝）+ `model.sdf` + `model.config`
            ← 这是 Gazebo 真正解析的那棵树：`GAZEBO_MODEL_PATH=<share>/hzmi_rm_simulation/meshes`
-    2. `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/<NAME>_world/`
+    2. `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/<NAME>_world/`
            `<NAME>_world.world`（内联模型 + 5 盏灯 + state + gui）+ `model.sdf` + `model.config`
            + `meshes/<NAME>.stl`（镜像既有目录结构；`world` 里内联的那份才是生效的）
-    3. `src/bringup/rm_nav_bringup/map/<NAME>.pgm` + `.yaml`（nav2/AMCL 的 2D 栅格图）
-    4. `src/bringup/rm_nav_bringup/PCD/<NAME>.pcd`（GICP/ICP 的先验点云）
+    3. `src/rm_bringup/rm_nav_bringup/map/<NAME>.pgm` + `.yaml`（nav2/AMCL 的 2D 栅格图）
+    4. `src/rm_bringup/rm_nav_bringup/PCD/<NAME>.pcd`（GICP/ICP 的先验点云）
     5. 打印摘要（bbox / 出生点 + clearance / free-occupied 面积 / 点数）+ JSON manifest
 
 几何/坐标约定（**硬编码的只有约定本身，没有任何 world 专属常量**）

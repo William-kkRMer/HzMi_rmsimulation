@@ -16,10 +16,10 @@ if ros2 node list 2>/dev/null | grep -E "(laser_mapping|fastlio_mapping)"; then
 
     echo ""
     echo "📍 点云地图将保存到:"
-    echo "   src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd"
+    echo "   src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd"
     echo ""
     echo "🔍 保存完成后，你可以使用以下命令验证:"
-    echo "   ls -la src/bringup/rm_nav_bringup/PCD/"
+    echo "   ls -la src/rm_bringup/rm_nav_bringup/PCD/"
     exit 0
 fi
 

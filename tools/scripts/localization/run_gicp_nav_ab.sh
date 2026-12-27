@@ -47,7 +47,7 @@ WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 TAG=""; DOMAIN=141; PORT=11811; GOAL="-12.64 -0.31"; LOC="gicp"; NAV="mppi"; PLANNER="smac2d"
 LIO="small_point_lio"; WORLD="RMUC2026"; POST=150; SETTLE=10; READY=300; NO_GOAL=0
 EXTRA=""; OUT_ROOT="$WS/.tmp_gicp_ab/out"; KVS=()
-GI_CFG="$WS/src/localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml"
+GI_CFG="$WS/src/rm_localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml"
 
 while [ $# -gt 0 ]; do
   case "$1" in

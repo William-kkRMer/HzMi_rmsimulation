@@ -22,12 +22,12 @@
 
 用法：
   python3 tools/scripts/mapping/coverage_route.py \
-      --map-yaml src/bringup/rm_nav_bringup/map/RMUC2026.yaml \
+      --map-yaml src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml \
       --out .tmp_cache/spl2026/route.json --lane-spacing 2.0 --png .tmp_cache/spl2026/route.png
 
   只想看统计不写文件：加 --dry-run
   （⚠️ world:=RMUC2026 的先验图当前可能被其它跑图流程临时移走；被移走时用
-    `--map-yaml` 指到副本，或先 `git checkout -- src/bringup/rm_nav_bringup/map/RMUC2026.pgm`）
+    `--map-yaml` 指到副本，或先 `git checkout -- src/rm_bringup/rm_nav_bringup/map/RMUC2026.pgm`）
 
 输出 JSON 结构（coverage_drive.py 直接读它）：
   {"frame": "map", "resolution": 0.05, "clearance": 0.26, "start": [x, y],

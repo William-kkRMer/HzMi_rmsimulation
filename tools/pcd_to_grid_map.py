@@ -27,11 +27,11 @@
 
 用法：
   # 投影 RMUL.pcd 并保存（默认切层 0.15~2.0m、分辨率 0.05）
-  /usr/bin/python3 tools/pcd_to_grid_map.py --pcd src/bringup/rm_nav_bringup/PCD/RMUL.pcd --out /tmp/RMUL_frompcd
+  /usr/bin/python3 tools/pcd_to_grid_map.py --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL.pcd --out /tmp/RMUL_frompcd
 
   # 顺便和已有栅格图比对（占据格 IoU），用于判断"两张图是不是一回事"
-  /usr/bin/python3 tools/pcd_to_grid_map.py --pcd src/bringup/rm_nav_bringup/PCD/RMUL.pcd \
-      --out /tmp/RMUL_frompcd --compare src/bringup/rm_nav_bringup/map/RMUL.yaml
+  /usr/bin/python3 tools/pcd_to_grid_map.py --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL.pcd \
+      --out /tmp/RMUL_frompcd --compare src/rm_bringup/rm_nav_bringup/map/RMUL.yaml
 
   # 切层可调：只看很低的结构（路沿）就 --min-z 0.05 --max-z 0.3
 """

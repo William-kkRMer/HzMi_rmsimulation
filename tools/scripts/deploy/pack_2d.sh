@@ -34,30 +34,30 @@ rm -rf "$DST"; mkdir -p "$DST"
 echo "== 1/5 复制源码（排除 bag / PCD / attic / 大 posegraph）"
 mkdir -p "$DST/src"
 tar -C . -cf - \
-    --exclude='src/bringup/rm_nav_bringup/bag' \
-    --exclude='src/bringup/rm_nav_bringup/PCD' \
-    --exclude='src/bringup/rm_nav_bringup/map/attic' \
-    --exclude='src/bringup/rm_nav_bringup/map/RMUC2027_v2.data' \
-    --exclude='src/bringup/rm_nav_bringup/map/RMUC2027_v2.posegraph' \
-    --exclude='src/bringup/rm_nav_bringup/map/RMUL*' \
-    --exclude='src/bringup/rm_nav_bringup/map/RMUC.*' \
+    --exclude='src/rm_bringup/rm_nav_bringup/bag' \
+    --exclude='src/rm_bringup/rm_nav_bringup/PCD' \
+    --exclude='src/rm_bringup/rm_nav_bringup/map/attic' \
+    --exclude='src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.data' \
+    --exclude='src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.posegraph' \
+    --exclude='src/rm_bringup/rm_nav_bringup/map/RMUL*' \
+    --exclude='src/rm_bringup/rm_nav_bringup/map/RMUC.*' \
     --exclude='__pycache__' \
     --exclude='.git' \
     src | tar -C "$DST" -xf -
 if [ "$WITH_SIM" = 0 ]; then
   echo "   --no-sim：删除 rm_simulation"
-  rm -rf "$DST/src/simulation"
+  rm -rf "$DST/src/rm_simulation"
 fi
 
 echo "== 2/5 放地图（已验证的 2D 图）"
 for f in RMUC2027_v2.pgm RMUC2027_v2.yaml RMUC2027_v2.meta.yaml; do
-  cp -a "src/bringup/rm_nav_bringup/map/$f" "$DST/src/bringup/rm_nav_bringup/map/" 2>/dev/null || true
+  cp -a "src/rm_bringup/rm_nav_bringup/map/$f" "$DST/src/rm_bringup/rm_nav_bringup/map/" 2>/dev/null || true
 done
 if [ "$WITH_PCD" = 1 ]; then
   echo "   --with-pcd：带 PCD（不含 attic）"
-  mkdir -p "$DST/src/bringup/rm_nav_bringup/PCD"
-  cp -a src/bringup/rm_nav_bringup/PCD/*.pcd src/bringup/rm_nav_bringup/PCD/*.yaml \
-        "$DST/src/bringup/rm_nav_bringup/PCD/" 2>/dev/null || true
+  mkdir -p "$DST/src/rm_bringup/rm_nav_bringup/PCD"
+  cp -a src/rm_bringup/rm_nav_bringup/PCD/*.pcd src/rm_bringup/rm_nav_bringup/PCD/*.yaml \
+        "$DST/src/rm_bringup/rm_nav_bringup/PCD/" 2>/dev/null || true
 fi
 
 echo "== 3/5 工具与文档"
@@ -96,7 +96,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \\
   nav:=mppi planner:=smac2d ground:=patchwork \\
   local_obstacle:=stvl global_obstacle:=stvl \\
   robot:=chassis spin_speed:=0.0 \\
-  map_yaml:="\$PWD/src/bringup/rm_nav_bringup/map/RMUC2027_v2.yaml" \\
+  map_yaml:="\$PWD/src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.yaml" \\
   gui:=True nav_rviz:=True
 EOS
 done

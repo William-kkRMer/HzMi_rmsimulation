@@ -40,7 +40,7 @@ WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 # 收尾只杀「本 run 自己的」进程：进程组 + /proc/<pid>/environ 的 GAZEBO_MASTER_URI 核对（见该文件）
 . "$WS/tools/scripts/lib/scoped_cleanup.sh"
 TAG="${1:?用法: run_dropab.sh <tag> [--set k=v ...] [--route r.json] [--odom lio|truth]}"; shift
-CFG_DST="$WS/src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml"
+CFG_DST="$WS/src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml"
 OUT="$WS/.tmp_cache/dropab/$TAG"
 CFG_ORIG="$OUT/cfg_orig.yaml"
 ROUTE="$WS/tools/scripts/mapping/sltune/loop_route_corridor_x2.json"

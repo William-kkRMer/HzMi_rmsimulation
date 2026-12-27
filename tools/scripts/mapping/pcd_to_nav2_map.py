@@ -53,7 +53,7 @@ nav2 会把它当未知区挡路）；`--fill-empty unknown` 是严格口径（"
 ## 判据的**单一真源**（★ 2026-10-07）
 
 占用/空闲的四个阈值不再写在本脚本里，而是读
-`src/bringup/rm_nav_bringup/config/traversability_criteria.yaml` —— **同一份文件**也被
+`src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml` —— **同一份文件**也被
 `bringup_sim.launch.py` 当参数文件喂给两个地面分割节点（`ground:=linefit` / `ground:=patchwork`），
 经由 `rm_ground_traversability/low_terrain_classifier.hpp` 在**实时链路**上执行同一套判据。
 
@@ -76,8 +76,8 @@ ground_min_points           --ground-min-points           ground_min_points
 
     # 最常用：把真实建图点云投成 nav2 图（窗口自动取数据 bbox + 0.5 m 外扩）
     python3 tools/scripts/mapping/pcd_to_nav2_map.py \
-        --pcd src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd \
-        --out src/bringup/rm_nav_bringup/map/RMUC2026_cloud \
+        --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd \
+        --out src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud \
         --png .tmp_cache/hzmap2d/RMUC2026_cloud.png \
         --report-box ramp -7.9 -8.4 -3.6 -3.6 --report-box corridor -9.0 -8.4 -3.6 -7.2 \
         --json .tmp_cache/hzmap2d/RMUC2026_cloud.json
@@ -624,7 +624,7 @@ def main():
     ap.add_argument('--pcd', required=True)
     ap.add_argument('--out', required=True, help='输出前缀（写 <out>.pgm 与 <out>.yaml）')
     ap.add_argument('--criteria-file', default=None,
-                    help='判据真源 YAML（默认 src/bringup/rm_nav_bringup/config/traversability_criteria.yaml）；'
+                    help='判据真源 YAML（默认 src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml）；'
                          '--height-threshold / --slope-limit / --slope-min-height / --ground-cell / '
                          '--resolution / --ground-percentile / --ground-min-points 的**默认值**来自它')
     # 先解析 --criteria-file，再把它填进下面这些键的默认值（单一真源；CLI 仍可临时覆盖）

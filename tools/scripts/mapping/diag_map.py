@@ -17,7 +17,7 @@
         --pcd out.pcd --grid cad.pgm --out diag.png
     # 再叠加基准图（仿真在用的那张）把"两边不一致"的地方标出来
     python3 tools/scripts/mapping/diag_map.py --pcd out.pcd --grid cad.pgm \
-        --out diag.png --ref src/bringup/rm_nav_bringup/map/RMUC2027_v2.pgm
+        --out diag.png --ref src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.pgm
 """
 from __future__ import annotations
 import argparse

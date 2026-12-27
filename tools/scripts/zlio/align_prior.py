@@ -7,7 +7,7 @@ import sys
 import numpy as np
 from scipy.signal import fftconvolve
 
-PGM = 'src/bringup/rm_nav_bringup/map/RMUC2027_v2.pgm'
+PGM = 'src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.pgm'
 RES, OX, OY = 0.05, -19.9, -8.89
 
 

@@ -31,7 +31,7 @@ import sys
 import time
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
-MESHES = os.path.join(REPO, 'src/simulation/rm_sim/robot_models/robot11_description/meshes')
+MESHES = os.path.join(REPO, 'src/rm_simulation/rm_sim/robot_models/robot11_description/meshes')
 GEN = os.path.join(MESHES, 'generated')
 
 # 轮心位置：**必须**用 FK 实测值（= 轮 mesh 包围盒中心在 body 系下的位置），
@@ -257,10 +257,10 @@ def run_variant(name, sdf_xml, workdir, env, tag, spawn_wait=90, sample=10):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default='src/simulation/rm_sim/robot_models/robot11_description/inventory/gz_collision_bench.json')
+    ap.add_argument('--out', default='src/rm_simulation/rm_sim/robot_models/robot11_description/inventory/gz_collision_bench.json')
     ap.add_argument('--only', default='')
     ap.add_argument('--sample', type=int, default=10)
-    ap.add_argument('--variants-from', default='src/simulation/rm_sim/robot_models/robot11_description/inventory/collision_assets.json')
+    ap.add_argument('--variants-from', default='src/rm_simulation/rm_sim/robot_models/robot11_description/inventory/collision_assets.json')
     a = ap.parse_args()
 
     with open(os.path.join(REPO, a.variants_from)) as f:

@@ -11,7 +11,7 @@
 # ⚠️ `rogmap` 档已**废弃**（2026-11-11 决定）：
 #    进程内 ROGMap 的语义层在空场地上会给出大量 ambiguous→OCCUPIED，
 #    且 free_count 恒为 0、unknown 占近半，调参成本远高于收益。
-#    ⇒ 地图输入改回 patchwork + STVL。代码仍留在 src/vendor/rog_map，仅不再启动。
+#    ⇒ 地图输入改回 patchwork + STVL。代码仍留在 src/rm_vendor/rog_map，仅不再启动。
 set -e
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -118,7 +118,7 @@ else
   echo "  地图            = launch 默认（map/RMUC2027_cad.yaml = P 过的 CAD 图）"
 fi
 
-echo "  障碍高度切片    = STVL global_costmap: $(_band "$REPO/src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml") m (相对 base_link)"
+echo "  障碍高度切片    = STVL global_costmap: $(_band "$REPO/src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml") m (相对 base_link)"
 echo "                    ⚠ 这是一条**固定切片**：完全高于它的悬空障碍看不见 ⇒ 无法判限高"
 
 if [ "$GUI" = "nogui" ]; then GUI_ARG="false"; else GUI_ARG="true"; fi

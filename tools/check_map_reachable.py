@@ -8,10 +8,10 @@
 
 用法:
   # 1) 检查某个目标点从起点是否可达（最常用）
-  ./check_map_reachable.py --map src/bringup/rm_nav_bringup/map/RMUL2026.yaml --start 4.3 3.35 --goal 6.0 3.4
+  ./check_map_reachable.py --map src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml --start 4.3 3.35 --goal 6.0 3.4
 
   # 2) 让工具推荐一批「可达且离墙够远」的目标点（按距离分档）
-  ./check_map_reachable.py --map src/bringup/rm_nav_bringup/map/RMUL2026.yaml --start 4.3 3.35
+  ./check_map_reachable.py --map src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml --start 4.3 3.35
 
   # 3) 换机器人半径 / 想看的距离范围
   ./check_map_reachable.py --map ... --start ... --robot-radius 0.3 --min-dist 1.0 --max-dist 5.0
@@ -63,7 +63,7 @@ def load_pgm(path):
 
 def main():
     ap = argparse.ArgumentParser(description="栅格地图可达性/目标点检查")
-    ap.add_argument("--map", required=True, help="map yaml 路径（如 src/bringup/rm_nav_bringup/map/RMUL2026.yaml）")
+    ap.add_argument("--map", required=True, help="map yaml 路径（如 src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml）")
     ap.add_argument("--start", nargs=2, type=float, required=True, metavar=("X", "Y"),
                     help="机器人起点（map 系，米）。AMCL 初值给对时应等于 AMCL 估计位姿")
     ap.add_argument("--goal", nargs=2, type=float, metavar=("X", "Y"), help="要检查是否可达的目标点")

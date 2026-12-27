@@ -18,9 +18,9 @@
   python3 tools/scripts/mapping/coverage_drive.py \
       --route .tmp_cache/spl2026/route.json \
       --out-json .tmp_cache/spl2026/drive.json \
-      --save-2d src/bringup/rm_nav_bringup/map/RMUC2026_spl \
-      --save-3d src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd \
-      --spl-pcd-in-tree src/localization/rm_localization/small_point_lio/pcd/scan.pcd \
+      --save-2d src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl \
+      --save-3d src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd \
+      --spl-pcd-in-tree src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd \
       --dump-registered .tmp_cache/spl2026/registered_voxels.npz \
       --speed 0.30 --timeout 600
 
@@ -494,7 +494,7 @@ def main():
     ap.add_argument('--stuck-sec', type=float, default=6.0, help='多久没进展算卡住')
     ap.add_argument('--save-2d', help='map_saver_cli 的前缀（不含扩展名）')
     ap.add_argument('--save-3d', help='PCD 目标路径（/map_save 产物会搬到这里）')
-    ap.add_argument('--spl-pcd-in-tree', default='src/localization/rm_localization/small_point_lio/pcd/scan.pcd',
+    ap.add_argument('--spl-pcd-in-tree', default='src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd',
                     help='small_point_lio 硬编码的落盘路径（ROOT_DIR/pcd/scan.pcd）')
     ap.add_argument('--dump-registered', help='把 /cloud_registered 体素化后存 npz（A/B 证据用）')
     ap.add_argument('--reg-voxel', type=float, default=0.05, help='--dump-registered 的体素边长')

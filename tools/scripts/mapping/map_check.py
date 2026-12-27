@@ -11,7 +11,7 @@
 用法：
     python3 tools/scripts/mapping/map_check.py .tmp_diag/gridmap/cad_v3.pgm
     python3 tools/scripts/mapping/map_check.py 我的图.pgm --pts 0,0 -3,2 5,-1
-    python3 tools/scripts/mapping/map_check.py 我的图.pgm --ref src/bringup/rm_nav_bringup/map/RMUC2027_v2_thick1.pgm
+    python3 tools/scripts/mapping/map_check.py 我的图.pgm --ref src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2_thick1.pgm
 """
 from __future__ import annotations
 import argparse
@@ -42,7 +42,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('pgm')
     ap.add_argument('--pts', nargs='*', default=['0,0'], help='要检查的世界坐标点，如 0,0 -3,2')
-    ap.add_argument('--ref', default='src/bringup/rm_nav_bringup/map/RMUC2027_v2_thick1.pgm')
+    ap.add_argument('--ref', default='src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2_thick1.pgm')
     ap.add_argument('--ref-origin', nargs=2, type=float, default=[-19.9, -8.89])
     a = ap.parse_args()
 

@@ -13,7 +13,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
-MAPDIR="${ROOT}/src/bringup/rm_nav_bringup/map"
+MAPDIR="${ROOT}/src/rm_bringup/rm_nav_bringup/map"
 NAME="${2:-RMUC2027_v2}"
 CUR="${MAPDIR}/${NAME}.pgm"
 

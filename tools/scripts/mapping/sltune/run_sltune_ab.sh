@@ -19,7 +19,7 @@ WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 # 收尾只杀「本 run 自己的」进程：进程组 + /proc/<pid>/environ 的 GAZEBO_MASTER_URI 核对（见该文件）
 . "$WS/tools/scripts/lib/scoped_cleanup.sh"
 TAG="${1:?用法: run_sltune_ab.sh <tag> [--set k=v ...] [--route r.json]}"; shift
-CFG_DST="$WS/src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml"
+CFG_DST="$WS/src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml"
 CFG_ORIG="$WS/.tmp_cache/sltune/cfg_orig_$TAG.yaml"
 OUT="$WS/.tmp_cache/sltune/$TAG"
 ROUTE="$WS/tools/scripts/mapping/sltune/loop_route_corridor.json"

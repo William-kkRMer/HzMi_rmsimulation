@@ -236,7 +236,7 @@ def table(dirs):
             ("%.2f" % np.percentile(le, 95)) if le.size else "-"))
 
 
-def plot(d, out=None, mapdir="src/bringup/rm_nav_bringup/map", world="RMUC2026"):
+def plot(d, out=None, mapdir="src/rm_bringup/rm_nav_bringup/map", world="RMUC2026"):
     """把执行轨迹画在静态地图上，颜色 = 到最近致命格的余量（红=贴墙）。"""
     import matplotlib
     matplotlib.use("Agg")

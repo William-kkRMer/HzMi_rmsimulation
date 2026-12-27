@@ -30,8 +30,8 @@
 
 ## 运行期怎么用（槽位作用域，默认模型逐字节不变）
 
-* `src/bringup/rm_nav_bringup/config/traversability_self_mask.yaml`            → `self_mask_enable: false`（默认槽位）
-* `src/bringup/rm_nav_bringup/config/traversability_self_mask_robot11.yaml`    → `self_mask_enable: true` + 本脚本生成的点表
+* `src/rm_bringup/rm_nav_bringup/config/traversability_self_mask.yaml`            → `self_mask_enable: false`（默认槽位）
+* `src/rm_bringup/rm_nav_bringup/config/traversability_self_mask_robot11.yaml`    → `self_mask_enable: true` + 本脚本生成的点表
   （launch 按 `robot` 槽位选文件，机制与 linefit 的 `segmentation_sim_<slot>.yaml` **完全同款**）
 
 ## 用法

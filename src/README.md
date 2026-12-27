@@ -45,10 +45,10 @@
 
 | 包 | 用途 |
 |---|---|
-| `simulation/rm_sim/sim_env/hzmi_rm_simulation` | **场景与启动**（world、mesh、`rm_simulation.launch.py`；仍带默认场景 xacro/测量参数）|
-| `simulation/rm_sim/sim_plugins/rm_gz_planar_move` | 平面运动插件（发 `/odom_ground_truth`，UWB 桥的数据源）|
-| `simulation/rm_sim/sensor_models/{livox_laser_simulation_RO2, rm_livox_gz_sim}` | Livox 仿真插件（MID360 扫描模式；详见 `simulation/README.md`）|
-| `simulation/rm_sim/robot_models/{chassis_description, robot11_description}` | 两个机器人槽位的 URDF/mesh（`robot11_description` 包名是 `robot11`）|
+| `rm_simulation/rm_sim/sim_env/hzmi_rm_simulation` | **场景与启动**（world、mesh、`rm_simulation.launch.py`；仍带默认场景 xacro/测量参数）|
+| `rm_simulation/rm_sim/sim_plugins/rm_gz_planar_move` | 平面运动插件（发 `/odom_ground_truth`，UWB 桥的数据源）|
+| `rm_simulation/rm_sim/sensor_models/{livox_laser_simulation_RO2, rm_livox_gz_sim}` | Livox 仿真插件（MID360 扫描模式；详见 `rm_simulation/README.md`）|
+| `rm_simulation/rm_sim/robot_models/{chassis_description, robot11_description}` | 两个机器人槽位的 URDF/mesh（`robot11_description` 包名是 `robot11`）|
 | `rm_driver/livox_ros_driver2/src` | **子模块**：实车 Livox 驱动 |
 
 ### 5. 第三方 / 参考（vendor，能编但不在主链）
@@ -64,7 +64,7 @@
 | 形态 | 例子 | 原因 |
 |---|---|---|
 | 单包对单目录 | `rm_tdt_planner/` | 一目录一包，最简 |
-| 目录下多包 | `rm_localization/`（11 个）、`simulation/rm_sim/{robot_models,sensor_models,sim_env,sim_plugins}/`、`rm_perception/`（5 个）、`rm_navigation/`（3 个 + 2 子模块）| **按主题聚合**：定位/仿真/感知/导航各一族，colcon 递归查找，包名唯一即可 |
+| 目录下多包 | `rm_localization/`（11 个）、`rm_simulation/rm_sim/{robot_models,sensor_models,sim_env,sim_plugins}/`、`rm_perception/`（5 个）、`rm_navigation/`（3 个 + 2 子模块）| **按主题聚合**：定位/仿真/感知/导航各一族，colcon 递归查找，包名唯一即可 |
 | 第三方 vendor | `vendor_navi_bit/`（3 包）、`rog_map/` | 上游代码，改得越少越好 |
 
 **规则**：`colcon build` 按 **package.xml 的名字**找包，与目录层级无关 ⇒ 嵌套不影响构建。
@@ -90,14 +90,14 @@
 
 ```
 src/
-├── nav/          rm_tdt_planner · rm_tdt_local_controller · rm_navigation · rm_nav_interfaces
-│                 rm_plan_msgs · rm_mpc_controller · rm_utils
-├── bringup/      rm_nav_bringup（launch / map / PCD / urdf / rviz）
-├── perception/   rm_perception（patchwork · cloud_accumulator · pointcloud_to_laserscan …）
-├── localization/ rm_localization（+3 子模块）· rm_zlio_bridge · zlio（frontend/backend/…）
-├── simulation/   robot_models / sensor_models / sim_env / sim_plugins
-├── driver/       rm_driver（livox_ros_driver2 子模块）
-└── vendor/       vendor_navi_bit（BIT 三包）· rog_map
+├── rm_nav/          rm_tdt_planner · rm_tdt_local_controller · rm_navigation · rm_nav_interfaces
+│                    rm_plan_msgs · rm_mpc_controller · rm_utils
+├── rm_bringup/      rm_nav_bringup（launch / map / PCD / urdf / rviz）
+├── rm_perception/   rm_perception（patchwork · cloud_accumulator · pointcloud_to_laserscan …）
+├── rm_localization/ rm_localization（+3 子模块）· rm_zlio_bridge · zlio（frontend/backend/…）
+├── rm_simulation/   rm_sim/{robot_models, sensor_models, sim_env, sim_plugins}
+├── rm_driver/       rm_driver（livox_ros_driver2 子模块）
+└── rm_vendor/       vendor_navi_bit（BIT 三包）· rog_map
 ```
 
 **规矩**：`colcon` 按 `package.xml` 的**包名**找包，与目录层级无关 ⇒ 以后新增包放进对应组即可。
@@ -105,8 +105,8 @@ src/
 ## 四、`attic/` 是**故意的**（不要删）
 
 ```
-src/bringup/rm_nav_bringup/map/attic/   （26 MB，退役地图 + 说明）
-src/bringup/rm_nav_bringup/PCD/attic/   （91 MB，退役点云底图 + 说明）
+src/rm_bringup/rm_nav_bringup/map/attic/   （26 MB，退役地图 + 说明）
+src/rm_bringup/rm_nav_bringup/PCD/attic/   （91 MB，退役点云底图 + 说明）
 ```
 
 这两个目录里有 README 写明规矩：**"只搬不删"**（2026-10-07 建立）。当前默认资产不在里面，但恢复时需要。

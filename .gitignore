@@ -29,7 +29,7 @@ third_party/kiss_matcher/
 third_party/scan_context/
 third_party/eval/
 third_party/eval_data/
-src/rm_nav_bringup/map/*.bak-*
+src/rm_bringup/rm_nav_bringup/map/*.bak-*
 
 # 调试产物（各种 .dbg* 目录 / Xvfb 日志）
 #   2026-11-13 清理：删掉了 169 个 .dbg*（214 MB）后，把这些同类散件也一并忽略，

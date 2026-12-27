@@ -723,7 +723,7 @@ unset DISPLAY  nav_rviz:=False
 
 `at time 2.400` 是**被丢那条 `/scan` 的仿真时间戳**（所以能直接算速率）。
 
-源码根因（`src/localization/rm_localization/slam_toolbox/src/slam_toolbox_common.cpp`）：
+源码根因（`src/rm_localization/rm_localization/slam_toolbox/src/slam_toolbox_common.cpp`）：
 
 ```cpp
 :155  scan_queue_size_ = 1.0;                       // ← 队列深度 1，本仓 yaml 里没配
@@ -969,8 +969,8 @@ ros2 topic echo /map_odom_jump_gate/jumped --qos-durability transient_local
 
 ```bash
 python3 tools/scripts/mapping/pcd_to_nav2_map.py \
-  --pcd src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd \
-  --out src/bringup/rm_nav_bringup/map/RMUC2026_cloud \
+  --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd \
+  --out src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud \
   --png .tmp_cache/hzmap2d/RMUC2026_cloud.png \
   --report-box ramp_full -7.9 -8.4 -3.6 -3.6 \
   --report-box corridor  -9.2 -8.4 -3.6 -7.2 \
@@ -995,15 +995,15 @@ python3 tools/scripts/mapping/pcd_to_nav2_map.py \
 
 ## 6. B5：两张 2D 先验的 A/B
 
-* **A** = 既有 `/scan` 累积图 `src/bringup/rm_nav_bringup/map/RMUC2026_spl.pgm/.yaml`
+* **A** = 既有 `/scan` 累积图 `src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.pgm/.yaml`
   （237×265 @0.05 m，origin `[-8.36,-6.30]`，slam_toolbox 存下来的）。
-* **B** = 同一次建图的 3D 点云 `src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd` 用 §5 工具投影出来的
-  `src/bringup/rm_nav_bringup/map/RMUC2026_cloud.pgm/.yaml`
+* **B** = 同一次建图的 3D 点云 `src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd` 用 §5 工具投影出来的
+  `src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud.pgm/.yaml`
   （600×326 @0.05 m，origin `[-26.05,-8.80]`，未加 `--bbox`，窗口 = 点云 bbox + 0.5 m 外扩）。
 
 ```bash
 python3 tools/scripts/mapping/compare_2d_maps.py \
-  --a src/bringup/rm_nav_bringup/map/RMUC2026_spl --b src/bringup/rm_nav_bringup/map/RMUC2026_cloud \
+  --a src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl --b src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud \
   --label-a "scan-accumulated" --label-b "cloud-projected" \
   --box ramp_full -7.9 -8.4 -3.6 -3.6 --box corridor -9.2 -8.4 -3.6 -7.2 \
   --box ramp_only -7.0 -5.6 -4.9 -3.6 --box overlap -7.9 -6.3 -3.6 -3.6 \
@@ -1056,9 +1056,9 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 1. **别用 `/scan` 当 2D 先验图的来源**。用 §5 的工具从 `/map_save` 出来的 3D 点云投影：
    ```bash
    ros2 service call /map_save std_srvs/srv/Trigger "{}"
-   cp src/localization/rm_localization/small_point_lio/pcd/scan.pcd /tmp/spl_raw.pcd
+   cp src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd /tmp/spl_raw.pcd
    python3 tools/scripts/mapping/pcd_to_nav2_map.py --pcd /tmp/spl_raw.pcd \
-     --out src/bringup/rm_nav_bringup/map/RMUC2026_cloud
+     --out src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud
    ```
    （`save_pcd` 要**构造期**打开，见 `docs/mapping_small_point_lio.md` §2.2。）
 2. **跑图时挂上跳变哨兵**，跳变一出现就知道是哪一段出的问题：
@@ -1087,7 +1087,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 git revert <本次提交>
 
 # 2) 只回滚新增的 2D 图（不影响既有资产：RMUC2026.pgm/.yaml 与 PCD/RMUC2026.pcd 全程未被覆盖）
-rm src/bringup/rm_nav_bringup/map/RMUC2026_cloud.pgm src/bringup/rm_nav_bringup/map/RMUC2026_cloud.yaml
+rm src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud.pgm src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud.yaml
 
 # 3) 本次**没有**改动任何跑起来的参数文件（mapping_ab_run.sh 的临时改动全部在 trap 里逐字节还原，
 #    每次跑完都会打印 "配置已还原（与跑前逐字节相同：yes/yes）"）。
@@ -1163,7 +1163,7 @@ rm src/bringup/rm_nav_bringup/map/RMUC2026_cloud.pgm src/bringup/rm_nav_bringup/
 （B）没有任何"高度带"或"地面/障碍二分"的闸，拿到的是完整 3D 点，
 并且额外算出了 2D 扫描在原理上表示不了的两个量（§10.3）。
 
-> 高度带的出处：`src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`
+> 高度带的出处：`src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`
 > 的 `min_height: -1.0 / max_height: 0.1`（`target_frame: ""` ⇒ 不做坐标变换，比的就是 livox 系 z）、
 > `range_min: 0.05 / range_max: 10.0`；`sensor_height: 0.226`（linefit
 > `config/segmentation_sim.yaml`）⇒ 地面在 `z_livox = -0.226`。
@@ -1236,14 +1236,14 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \
   world:=RMUC2026 mode:=mapping lio:=small_point_lio mapper:=slam_toolbox
 
 # ② 存 2D（现场对着 RViz 看的图，也是既有 RMUC2026_spl.pgm 的来源）
-ros2 run nav2_map_server map_saver_cli -f src/bringup/rm_nav_bringup/map/RMUC2026_spl -t /map \
+ros2 run nav2_map_server map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl -t /map \
   --free 0.25 --occ 0.65 --ros-args -p save_map_timeout:=60.0
 
 # ③ 同一次建图里再存 3D 原始点云，用它投影出 nav2 先验图
 ros2 service call /map_save std_srvs/srv/Trigger "{}"
-cp src/localization/rm_localization/small_point_lio/pcd/scan.pcd /tmp/spl_raw.pcd   # 等文件真的出现
+cp src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd /tmp/spl_raw.pcd   # 等文件真的出现
 python3 tools/scripts/mapping/pcd_to_nav2_map.py --pcd /tmp/spl_raw.pcd \
-  --out src/bringup/rm_nav_bringup/map/RMUC2026_cloud
+  --out src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud
 ```
 
 * **两张都留着**：② 的 `<world>_spl.pgm/.yaml` 是**现场看图**用的那张；
@@ -1288,7 +1288,7 @@ python3 tools/scripts/mapping/pcd_to_nav2_map.py --pcd /tmp/spl_raw.pcd \
 | 本工程 `tools/pcd_to_grid_map.py` | 离线工具 | 高度带 + 栅格化 + **洪泛求 free** | `--min-z/--max-z`、`--margin` | **洪泛（近似，无射线清除）** |
 
 **源码位置（可自查）**：
-- `src/perception/rm_perception/pointcloud_to_laserscan/src/pointcloud_to_laserscan_node.cpp` L191（高度带）、L225（每角度取最小距离）
+- `src/rm_perception/rm_perception/pointcloud_to_laserscan/src/pointcloud_to_laserscan_node.cpp` L191（高度带）、L225（每角度取最小距离）
 - `third_party/nav2/nav2_costmap_2d/plugins/obstacle_layer.cpp` L470/L476（高度带 continue）
 - `third_party/nav2/nav2_costmap_2d/plugins/voxel_layer.cpp` L213-224（体素标记）+ `third_party/nav2/nav2_voxel_grid/include/nav2_voxel_grid/voxel_grid.hpp` L99-116（列计数阈值）
 - `third_party/cartographer/configuration_files/trajectory_builder_2d.lua` L19-20（`min_z/max_z`）+ `cartographer/mapping/internal/2d/local_trajectory_builder_2d.cc` L54-66（裁剪）
@@ -1395,11 +1395,11 @@ python3 tools/scripts/mapping/pcd_to_nav2_map.py --pcd /tmp/spl_raw.pcd \
 
 | # | 位置 | 域 | 谁写的 | 输入 → 输出 | 配置在哪 |
 |---|---|---|---|---|---|
-| ① | `linefit_ground_segmentation_ros` | **感知** `src/perception/rm_perception/` | 本仓 | 3D 点云 → 3D 障碍点云（**去地面，不算降维**） | 包内 `config/segmentation_sim.yaml` |
-| ② | `pointcloud_to_laserscan` | **感知** `src/perception/rm_perception/` | 本仓 | 3D 障碍点云 → **2D `/scan`**（高度带 + 每角度取最小） | 包内 `config/laserscan_params.yaml` |
-| ③ | `global_costmap.stvl_layer` | **导航** `src/nav/rm_navigation/` | **apt 第三方插件**（STVL），我们只配参 | 3D 障碍点云 → **2D 代价**（体素 + 高度带 + max 投影） | `params/nav2_params_sim_*.yaml` |
-| ④ | `local_costmap.obstacle_layer` | **导航** `src/nav/rm_navigation/` | nav2 官方插件，我们只配参 | `/scan`（已是 2D）→ 2D 代价（mark/clear） | 同上 |
-| ④b | `local_costmap.obstacle_cloud_layer` | **导航** `src/nav/rm_navigation/` | nav2 官方插件，我们只配参 | 3D 障碍点云 → **2D 代价**（不经 `p2l`；**第二来源**，默认关，`local_obstacle:=cloud\|both` 开） | 同上 |
+| ① | `linefit_ground_segmentation_ros` | **感知** `src/rm_perception/rm_perception/` | 本仓 | 3D 点云 → 3D 障碍点云（**去地面，不算降维**） | 包内 `config/segmentation_sim.yaml` |
+| ② | `pointcloud_to_laserscan` | **感知** `src/rm_perception/rm_perception/` | 本仓 | 3D 障碍点云 → **2D `/scan`**（高度带 + 每角度取最小） | 包内 `config/laserscan_params.yaml` |
+| ③ | `global_costmap.stvl_layer` | **导航** `src/rm_nav/rm_navigation/` | **apt 第三方插件**（STVL），我们只配参 | 3D 障碍点云 → **2D 代价**（体素 + 高度带 + max 投影） | `params/nav2_params_sim_*.yaml` |
+| ④ | `local_costmap.obstacle_layer` | **导航** `src/rm_nav/rm_navigation/` | nav2 官方插件，我们只配参 | `/scan`（已是 2D）→ 2D 代价（mark/clear） | 同上 |
+| ④b | `local_costmap.obstacle_cloud_layer` | **导航** `src/rm_nav/rm_navigation/` | nav2 官方插件，我们只配参 | 3D 障碍点云 → **2D 代价**（不经 `p2l`；**第二来源**，默认关，`local_obstacle:=cloud\|both` 开） | 同上 |
 | ⑤ | `tools/pcd_to_grid_map.py` | **工具**（离线） | 本仓 | 3D `.pcd` → `.pgm/.yaml` | CLI 参数 |
 
 **所以"用到挺多 nav 的东西"是正常的**：nav2 的代价地图本身就是**图层化**架构，"
@@ -1473,7 +1473,7 @@ ros2 topic info /scan --verbose | grep "Node name"                          # lo
    "什么算障碍"只在 `p2l` 一处决策）；`none` 即方案 B。两个图层都写进 `plugins`、
    只用 `enabled` 切换，因此**可以逐项 A/B**（甚至运行期 `ros2 param set ... enabled` 动态切换）；
 3. **彻底分层**：把"环境表示"（栅格 + 2.5D 高程/净空 + 体素）全部放在感知域产出，nav 侧只留一个薄图层插件消费它 ——
-   这正是 `src/perception/rm_perception/rm_elevation_map/` + `src/nav/rm_navigation/rm_costmap_layers/` 的规划（architecture §3.2.7）。
+   这正是 `src/rm_perception/rm_perception/rm_elevation_map/` + `src/rm_nav/rm_navigation/rm_costmap_layers/` 的规划（architecture §3.2.7）。
 4. **破单点 / 补冗余 —— 已实现**（2026-09）：`local_obstacle:=scan|cloud|both`。`cloud` 让 local 直接吃
    `/segmentation/obstacle`（3D 点云），**绕过 `p2l`** → 同时解决"`p2l` 单点"与"45cm 盲区"（注意是部分冗余：
    仍依赖 `linefit`）。失效检测统一由 `expected_update_rate` 负责（源停 → WARN + 停车，见 runbook §7.3）。
@@ -1619,7 +1619,7 @@ ros2 topic info /scan --verbose | grep "Node name"                          # lo
 |---|---|---|
 | **FAST-LIO / FAST-LIO2** | **没有**（上游本体） | 仓库树 74 个 blob，路径里匹配 `loop|closure|pose_?graph|gtsam|g2o|place` 的文件 **0 个**（<https://github.com/hku-mars/FAST_LIO/tree/7cc4175de6f8ba2edf34bab02a42195b141027e9>）；README 只在 "Related Works" 里列出**第三方**扩展 `FAST-LIO-LOCALIZATION`：*"The integration of FAST-LIO with **Re-localization** function module"* ⇒ 重定位是**别人加的**：<https://github.com/hku-mars/FAST_LIO/blob/7cc4175de6f8ba2edf34bab02a42195b141027e9/README.md> |
 | **Point-LIO** | **没有** | README 自述定位是里程计：*"As a LiDAR odometry, Point-LIO could be used in various autonomous tasks…"*（README 全文检索 `loop|closure|relocal|pose graph|backend` **0 命中**）：<https://github.com/hku-mars/Point-LIO/blob/point-lio-with-grid-map/README.md#L18> |
-| **small_point_lio**（我们 vendor 的那份） | **没有** | ① 节点只发两个话题：`/Odometry`、`/cloud_registered`（`src/localization/rm_localization/small_point_lio/src/small_point_lio_node.cpp:62-63`）+ 一个 `/map_save` 点云落盘服务（`:70-71`）；② 全包检索 `loopClosure|loop_clos`、`relocal|Relocal`、`pose_?graph`、`gtsam|g2o|ceres`、`DetectLoop` —— **全部 0 命中**（含 `.md`；唯一带 "loop" 的字符串是 `src/small_point_lio/preprocess.cpp:68` 的 `"imu loop back"` 日志，与回环无关）；③ README 的第三方清单只有 Eigen / unordered_dense / small_gicp / Open3D，**没有** gtsam/g2o/描述子库（`src/localization/rm_localization/small_point_lio/README.md`）；④ 它的"存图"= `save_pcd` + `/map_save` 存 **3D 点云**，不是位姿图（我们这边的接线与坑见 `docs/mapping_small_point_lio.md:12-16,76-85`） |
+| **small_point_lio**（我们 vendor 的那份） | **没有** | ① 节点只发两个话题：`/Odometry`、`/cloud_registered`（`src/rm_localization/rm_localization/small_point_lio/src/small_point_lio_node.cpp:62-63`）+ 一个 `/map_save` 点云落盘服务（`:70-71`）；② 全包检索 `loopClosure|loop_clos`、`relocal|Relocal`、`pose_?graph`、`gtsam|g2o|ceres`、`DetectLoop` —— **全部 0 命中**（含 `.md`；唯一带 "loop" 的字符串是 `src/small_point_lio/preprocess.cpp:68` 的 `"imu loop back"` 日志，与回环无关）；③ README 的第三方清单只有 Eigen / unordered_dense / small_gicp / Open3D，**没有** gtsam/g2o/描述子库（`src/rm_localization/rm_localization/small_point_lio/README.md`）；④ 它的"存图"= `save_pcd` + `/map_save` 存 **3D 点云**，不是位姿图（我们这边的接线与坑见 `docs/mapping_small_point_lio.md:12-16,76-85`） |
 | **我们的 `localization:=''` 回退** | **没有**（连回环也没有） | `map≡camera_init` 静态桥 ⇒ "LIO 漂多少就是多少，无回环、无先验图约束"：`docs/localization_slots.md` §1 表末行 |
 
 **【推断】为什么"纯里程计"是合理的设计**（不是偷懒）：
@@ -1639,14 +1639,14 @@ ros2 topic info /scan --verbose | grep "Node name"                          # lo
 
 **【事实】** `mode:=mapping` = `lio:=<fastlio|pointlio|small_point_lio|none|cartographer>`（默认 `fastlio`）
 ＋ `mapper:=<slam_toolbox|cartographer>`（默认 `slam_toolbox`）
-（`src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:431`（mode）、`:460-473`（lio choices）、`:521-525`（mapper choices））；
+（`src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py:431`（mode）、`:460-473`（lio choices）、`:521-525`（mapper choices））；
 选 `mapper:=slam_toolbox` 时起的是 **`async_slam_toolbox_node`，节点名 `slam_toolbox`**，
-参数文件 `src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml`
+参数文件 `src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml`
 （`bringup_sim.launch.py:1156-1162`），其中：
 
 | 键（我们文件里的值） | 值 | 位置 | 语义（【事实】来自我们 vendor 的 Karto 源码） |
 |---|---|---|---|
-| `mode` | `mapping` | `mapper_params_online_async_sim.yaml:17` | **只被 Ceres solver 读一个分支**：`if (mode == "localization")` ⇒ `enable_fast_removal=true`，其它值（含 `lifelong`）等价于默认 mapping（`src/localization/rm_localization/slam_toolbox/solvers/ceres_solver.cpp:143`；上游同逻辑见 §2 行 8） |
+| `mode` | `mapping` | `mapper_params_online_async_sim.yaml:17` | **只被 Ceres solver 读一个分支**：`if (mode == "localization")` ⇒ `enable_fast_removal=true`，其它值（含 `lifelong`）等价于默认 mapping（`src/rm_localization/rm_localization/slam_toolbox/solvers/ceres_solver.cpp:143`；上游同逻辑见 §2 行 8） |
 | `do_loop_closing` | `true` | `:48` | 回环总开关（`src/slam_mapper.cpp:179` → Karto `m_pDoLoopClosing`） |
 | `loop_search_maximum_distance` | `3.0` (m) | `:47` | 候选半径：把"**与当前帧距离 < 3 m、但路径上还没有连边**"的旧扫描攒成候选链（`lib/karto_sdk/src/Mapper.cpp:1962-1996`） |
 | `loop_match_minimum_chain_size` | `10` | `:49` | 候选链**至少 10 条**才允许闭合（`Mapper.cpp:2001`；本仓另有 `LinkNearChains` 的同一判断 `:1646`） |
@@ -1708,7 +1708,7 @@ ros2 topic info /scan --verbose | grep "Node name"                          # lo
   但同一份 bringup 起的是 **`executable='async_slam_toolbox_node'`**
   （`third_party/cod_nav_2026/src/cod_bringup/launch/multiplenav_launch.py:85-94`）。
 - **事实**：读 `mode` 的只有 Ceres solver，而且只有**一个分支**：`if (mode == std::string("localization"))`
-  （上游 `solvers/ceres_solver.cpp:183`；**我们 vendor 的 2.6.10 也是同一套逻辑**：`src/localization/rm_localization/slam_toolbox/solvers/ceres_solver.cpp:143`）。
+  （上游 `solvers/ceres_solver.cpp:183`；**我们 vendor 的 2.6.10 也是同一套逻辑**：`src/rm_localization/rm_localization/slam_toolbox/solvers/ceres_solver.cpp:143`）。
   ⇒ `lifelong` 这个字符串**既不报错也不改变行为**，等价于默认的 mapping。
 - **事实**：真正的 lifelong 是**换 executable**：`lifelong_slam_toolbox_node`
   （上游 `launch/lifelong_launch.py:56` 与 `src/experimental/slam_toolbox_lifelong_node.cpp`；
@@ -1894,12 +1894,12 @@ ros2 topic info /scan --verbose | grep "Node name"                          # lo
 
 ## 附录 B：本文引用的本仓文件
 
-- `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py`（槽位与续建参数：`:431` `:444` `:460-473` `:521-525` `:558-596` `:597-604` `:1120-1162`）
-- `src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml`（`:17` mode、`:36` interactive、`:47-62` 回环参数）
-- `src/localization/rm_localization/slam_toolbox/config/mapper_params_localization_sim.yaml`（`:15` `mode: localization`）
-- `src/localization/rm_localization/slam_toolbox/solvers/ceres_solver.cpp:143`；`src/slam_mapper.cpp:172-273`；`lib/karto_sdk/src/Mapper.cpp:1507-1526,1646,1962-2007`
-- `src/localization/rm_localization/slam_toolbox/launch/lifelong_launch.py:13`；`src/experimental/slam_toolbox_lifelong.cpp:56-101`；`src/merge_maps_kinematic.cpp:51`
-- `src/localization/rm_localization/small_point_lio/`（`README.md`、`src/small_point_lio_node.cpp:62-71`、`src/small_point_lio/preprocess.cpp:68`）
+- `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py`（槽位与续建参数：`:431` `:444` `:460-473` `:521-525` `:558-596` `:597-604` `:1120-1162`）
+- `src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml`（`:17` mode、`:36` interactive、`:47-62` 回环参数）
+- `src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_localization_sim.yaml`（`:15` `mode: localization`）
+- `src/rm_localization/rm_localization/slam_toolbox/solvers/ceres_solver.cpp:143`；`src/slam_mapper.cpp:172-273`；`lib/karto_sdk/src/Mapper.cpp:1507-1526,1646,1962-2007`
+- `src/rm_localization/rm_localization/slam_toolbox/launch/lifelong_launch.py:13`；`src/experimental/slam_toolbox_lifelong.cpp:56-101`；`src/merge_maps_kinematic.cpp:51`
+- `src/rm_localization/rm_localization/small_point_lio/`（`README.md`、`src/small_point_lio_node.cpp:62-71`、`src/small_point_lio/preprocess.cpp:68`）
 - `tools/scripts/mapping/map_archive.sh`
 - `third_party/cod_nav_2026/src/cod_bringup/params/mapper_params_online_async.yaml:19`；`.../launch/multiplenav_launch.py:85-94`
 - 文档：`docs/localization_slots.md`、`docs/tf_interface_contract.md`、`docs/algorithm_matrix.md`、`docs/lio_slots.md`、
@@ -2197,10 +2197,10 @@ SICK NAV350 操作手册（英文版，2024-11-29，文档号 8013889）在 §4.
 
 | 编号 | 事实 | 出处 |
 |---|---|---|
-| **R1** | 一个 `localization` 参数混装 8 个值：`''/amcl/beluga/slam_toolbox/icp/gicp/small_gicp/cartographer`，其中既有 2D 粒子滤波、扫描匹配、也有**完整 SLAM 包** | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:1353-1366` |
+| **R1** | 一个 `localization` 参数混装 8 个值：`''/amcl/beluga/slam_toolbox/icp/gicp/small_gicp/cartographer`，其中既有 2D 粒子滤波、扫描匹配、也有**完整 SLAM 包** | `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py:1353-1366` |
 | **R2** | 另有 `mapper`（`slam_toolbox\|cartographer`，**仅 `mode:=mapping` 生效**）⇒ 与 `localization` 里的同名两项是**同一包的两个入口、不同模式**，**运行期不共存**（launch 条件互斥），所以不是"双发布者"，是**命名/分层重复** | `bringup_sim.launch.py:1430-1434`；`lio:=cartographer` 全包形态还会同时跳过 `mapper` 与 `localization`：`:1815-1819` |
-| **R3** | 只有 `gicp`/`small_gicp` 有健康信号与失效判据：`gate_*`（运动一致性/合理性）、`lost_after_rejections: 25`、`smoothing_tau: 1.0` | `src/localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml:221-262` |
-| **R4** | 失效实现 = **停发 `map→odom`**（复用"没有初值就不发 TF"的语义） | `src/localization/rm_localization/gicp_registration/src/gicp_registration.cpp:1085-1088`；`docs/gicp_divergence_and_jitter.md:38,211` |
+| **R3** | 只有 `gicp`/`small_gicp` 有健康信号与失效判据：`gate_*`（运动一致性/合理性）、`lost_after_rejections: 25`、`smoothing_tau: 1.0` | `src/rm_localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml:221-262` |
+| **R4** | 失效实现 = **停发 `map→odom`**（复用"没有初值就不发 TF"的语义） | `src/rm_localization/rm_localization/gicp_registration/src/gicp_registration.cpp:1085-1088`；`docs/gicp_divergence_and_jitter.md:38,211` |
 | **R5** | 停发后 nav2 **没有互锁**：实测 575/581 个移动样本仍有 `/cmd_vel_nav`（控制器在冻结的 map 系里继续跟路径），最坏盲开 **110 m**、撞到 474 m/s² | `docs/path_clearance_and_contact.md:74,283-284,331-334` |
 | **R6** | 契约层只有"静态互斥"：*"`map→odom` 只能有一个发布者 ⇒ 重定位槽之间、以及与 `mapper:=*` 之间必须互斥"* | `docs/localization_slots.md:6-7` |
 | **R7** | TF 角色表：重定位槽只发 `map→odom`、不得发 `odom→base_link` | `docs/tf_interface_contract.md:44-50` |
@@ -2349,9 +2349,9 @@ SICK NAV350 操作手册（英文版，2024-11-29，文档号 8013889）在 §4.
 
 | 编号 | 文件 |
 |---|---|
-| R1/R2/R8 | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:1353-1366`、`1430-1434`、`1815-1819`、`1935`、`1961` |
-| R3 | `src/localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml:221-262` |
-| R4 | `src/localization/rm_localization/gicp_registration/src/gicp_registration.cpp:1085-1088`；`docs/gicp_divergence_and_jitter.md:38,211` |
+| R1/R2/R8 | `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py:1353-1366`、`1430-1434`、`1815-1819`、`1935`、`1961` |
+| R3 | `src/rm_localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml:221-262` |
+| R4 | `src/rm_localization/rm_localization/gicp_registration/src/gicp_registration.cpp:1085-1088`；`docs/gicp_divergence_and_jitter.md:38,211` |
 | R5 | `docs/path_clearance_and_contact.md:74,283-284,331-334` |
 | R6 | `docs/localization_slots.md:6-7`（另见 §1 槽位表 `:25-32`） |
 | R7 | `docs/tf_interface_contract.md:44-50` |
@@ -2405,7 +2405,7 @@ SICK NAV350 操作手册（英文版，2024-11-29，文档号 8013889）在 §4.
 ## 1. 接线审计（静态 + 运行时证据）
 
 被审计的组合：`world:=RMUC2026 mode:=mapping lio:=small_point_lio mapper:=slam_toolbox spin_speed:=0.0`。
-下表 `file:line` 一律指 `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py`（除注明外）。
+下表 `file:line` 一律指 `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py`（除注明外）。
 
 | 检查项 | 结论 | 依据（file:line） |
 |---|---|---|
@@ -2414,14 +2414,14 @@ SICK NAV350 操作手册（英文版，2024-11-29，文档号 8013889）在 §4.
 | **不起** `lio_tf_adapter`（避免 `odom→base_link` 双发布者） | ✅ 已排除 | 条件 `:736-740` 显式 `!= 'small_point_lio'`；节点加入 launch `:934` |
 | **不起** T1 回退静态桥（`camera_init→map`、`body→odom`） | ✅ 已排除 | `:764-769`（要求 `mode=='nav' and localization=='' and lio∉{none,cartographer,small_point_lio}`）；节点 `:771-787`、加入 `:925-926` |
 | `map≡odom` 那条单桥**只在 nav+空 localization** 起 | ✅ 建图不起 | `:792-802`（条件含 `mode=='nav'`）、加入 `:928` ⇒ 建图模式下 `map→odom` 只有 slam_toolbox 发 |
-| 它自己发 `odom→base_link` | ✅ 源码硬编码 | `src/localization/rm_localization/small_point_lio/src/small_point_lio_node.cpp:61-62`（frame 名）、`:98`（`sendTransform`）、`:80-81`（`/odom` 的 frame 名） |
-| 它需要的 `base_link→livox_frame` 静态 TF 有 | ✅ URDF/RSP 提供 | `src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro:263-264`（`xacro:mid360 parent="base_link"`，origin `0.12 0 0.175`）；`robot_state_publisher` 由 `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py:132-135,197` 起。**没有这条 TF 它一帧都不出**（`small_point_lio_node.cpp:63-68` lookup 失败就 `return`，连 `/odom` 都不发） |
+| 它自己发 `odom→base_link` | ✅ 源码硬编码 | `src/rm_localization/rm_localization/small_point_lio/src/small_point_lio_node.cpp:61-62`（frame 名）、`:98`（`sendTransform`）、`:80-81`（`/odom` 的 frame 名） |
+| 它需要的 `base_link→livox_frame` 静态 TF 有 | ✅ URDF/RSP 提供 | `src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro:263-264`（`xacro:mid360 parent="base_link"`，origin `0.12 0 0.175`）；`robot_state_publisher` 由 `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py:132-135,197` 起。**没有这条 TF 它一帧都不出**（`small_point_lio_node.cpp:63-68` lookup 失败就 `return`，连 `/odom` 都不发） |
 | Gazebo 不抢 `odom→base_link` | ✅ 关掉了 | `urdf/sentry_robot_sim.xacro:223-224`（`publish_odom_tf=false`）；真值里程计改名 `:220`（`odom:=odom_ground_truth`） |
 | `mapper:=slam_toolbox` 拿到 `/scan` 与合理 TF 链 | ✅ | `:837-846` 起 `async_slam_toolbox_node`，条件 `:828-831`（`mode∈{mapping,slam_nav}` + `mapper=='slam_toolbox'` + `lio!='cartographer'`），`TimerAction(4 s)` `:935`；参数 `slam_toolbox/config/mapper_params_online_async_sim.yaml:13-16`（`odom_frame: odom`、`map_frame: map`、`base_frame: base_link`、`scan_topic: /scan`）、`:30`（`resolution: 0.05`） |
 | `/scan` 上游链完整 | ✅ | `linefit` 地面分割 `:407-415` → `/segmentation/obstacle` → `pointcloud_to_laserscan` `:417-429`（`cloud_in:=/segmentation/obstacle`、`scan:=/scan`）；`config/laserscan_params.yaml` 里 `range_max: 10.0`、`target_frame: ""`（不建 TF 过滤器） |
 | **没有** map_server 抢 `/map` | ✅ 建图模式不起 | `:690-710` 的独立 map_server include 条件 `:701-705` 含 `mode=='nav'`；`:698-700` 的注释就是这个坑（"若不判断 mode，map_server 会把磁盘上的旧 pgm 发到 /map，导致 map_saver_cli 存下旧图"）。`:807-809`、`:898-899` 是历史注释，**当前代码里建图模式确实没有第二个发布者** |
 | 导航栈不启动（省 CPU） | ✅ | `nav_stack_condition` `:819-820`（只要 nav/slam_nav）、`start_navigation2` `:885-896` |
-| `fake_vel_transform` 常开但无害 | ✅ | `:933` 无条件起；`spin_speed:=0.0` 时对 `/cmd_vel` 只是直通（`src/nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp:80-82`），且**只在收到 `/cmd_vel` 时才转发**，不会周期性地往 `/cmd_vel_chassis` 写 0 |
+| `fake_vel_transform` 常开但无害 | ✅ | `:933` 无条件起；`spin_speed:=0.0` 时对 `/cmd_vel` 只是直通（`src/rm_nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp:80-82`），且**只在收到 `/cmd_vel` 时才转发**，不会周期性地往 `/cmd_vel_chassis` 写 0 |
 
 **运行时证据**（`world:=RMUC2026 mode:=mapping lio:=small_point_lio`，日志在 `.tmp_cache/spl2026/run*/`）：
 
@@ -2463,7 +2463,7 @@ Node name: slam_toolbox
    `"pcd save is disabled"`）。**`ros2 param set` 事后打开没有用** ⇒ 只能写进参数文件。
 3. **落盘路径不可配**：`:48` `io::pcd::write_pcd(ROOT_DIR + "/pcd/scan.pcd", ...)`，
    而 `ROOT_DIR` = `include/param_deliver.h.in` 的 `@CMAKE_CURRENT_SOURCE_DIR@`
-   = `src/localization/rm_localization/small_point_lio`（实测 `build/small_point_lio/include/param_deliver.h`）
+   = `src/rm_localization/rm_localization/small_point_lio`（实测 `build/small_point_lio/include/param_deliver.h`）
    ⇒ **一定写进源码树**。本仓做法：`coverage_drive.py::save_3d()` 调完服务后轮询
    "文件出现且大小稳定"，再 `cp` 到 `--save-3d` 的位置，并删掉源码树里那份
    （包内 `.gitignore` 也有 `*.pcd`，不会脏 git）。
@@ -2540,11 +2540,11 @@ unset DISPLAY
 # 一条命令跑完整个建图（launch + 覆盖路线 + 存 2D/3D + 体检）
 bash tools/scripts/mapping/run_mapping_headless.sh \
   --lio small_point_lio --tag spl --domain 93 --port 11503 \
-  --map-yaml src/bringup/rm_nav_bringup/map/RMUC2026.yaml \
+  --map-yaml src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml \
   --speed 0.25 --timeout 700 --clearance 0.40 --lane-spacing 2.5 --goal-step 1.5 \
-  --save-2d src/bringup/rm_nav_bringup/map/RMUC2026_spl \
+  --save-2d src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl \
   --save-3d-raw .tmp_cache/spl2026/raw/RMUC2026_spl_raw.pcd \
-  --final-pcd src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd --pcd-voxel 0.10
+  --final-pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd --pcd-voxel 0.10
 ```
 
 > `/map_save` 与 `map_saver_cli` 的**交互式**等效命令见 §11。
@@ -2626,8 +2626,8 @@ bash tools/scripts/mapping/run_mapping_headless.sh \
 
 | 产物 | 路径 | 统计 |
 |---|---|---|
-| 2D 栅格图 | `src/bringup/rm_nav_bringup/map/RMUC2026_spl.pgm` + `.yaml` | 237×265 @0.05 m，`origin=[-8.36, -6.30]`，62,820 B；已知 65.5 m²（其中占用 1,493 格 = 3.7 m²）；墙召回 1.01、内部误占 13% |
-| 3D 先验点云 | `src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd` | **21,387 点 / 0.68 MB**（原始 587,770 点 / 7.05 MB → 0.10 m 体素）；bbox `x[-25.62, 3.44] y[-8.41, 7.02] z[-0.438, 1.304]`；8 字段布局（与既有资产同构）；地面 z≈**-0.339** |
+| 2D 栅格图 | `src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.pgm` + `.yaml` | 237×265 @0.05 m，`origin=[-8.36, -6.30]`，62,820 B；已知 65.5 m²（其中占用 1,493 格 = 3.7 m²）；墙召回 1.01、内部误占 13% |
+| 3D 先验点云 | `src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd` | **21,387 点 / 0.68 MB**（原始 587,770 点 / 7.05 MB → 0.10 m 体素）；bbox `x[-25.62, 3.44] y[-8.41, 7.02] z[-0.438, 1.304]`；8 字段布局（与既有资产同构）；地面 z≈**-0.339** |
 
 ### 6.1 2D 图对照（相对 STL 合成图）
 
@@ -2658,14 +2658,14 @@ z 基准差 **0.28 m**（`-0.06` vs `-0.339`）—— GICP 靠
 ### 6.3 既有资产没被覆盖（复核证据）
 
 ```
-$ sha256sum src/bringup/rm_nav_bringup/PCD/RMUC2026.pcd          # GICP 验证跑完"还原"之后
+$ sha256sum src/rm_bringup/rm_nav_bringup/PCD/RMUC2026.pcd          # GICP 验证跑完"还原"之后
 1a3d3b74ffbd92c947a2db04822437fca03c1324d14372e02d79ad37465e5895
-$ git status --porcelain -- src/bringup/rm_nav_bringup/map src/bringup/rm_nav_bringup/PCD
- D src/bringup/rm_nav_bringup/map/RMUC2026.pgm        # ← 本次开跑**前**就是这个状态（见 §9 第 7 条）
- D src/bringup/rm_nav_bringup/map/RMUC2026.yaml
-?? src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
-?? src/bringup/rm_nav_bringup/map/RMUC2026_spl.pgm
-?? src/bringup/rm_nav_bringup/map/RMUC2026_spl.yaml
+$ git status --porcelain -- src/rm_bringup/rm_nav_bringup/map src/rm_bringup/rm_nav_bringup/PCD
+ D src/rm_bringup/rm_nav_bringup/map/RMUC2026.pgm        # ← 本次开跑**前**就是这个状态（见 §9 第 7 条）
+ D src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml
+?? src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
+?? src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.pgm
+?? src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.yaml
 ```
 
 ---
@@ -2678,9 +2678,9 @@ $ git status --porcelain -- src/bringup/rm_nav_bringup/map src/bringup/rm_nav_br
 它先备份 + 记 sha256，跑完逐字节还原）：
 
 ```bash
-cp src/bringup/rm_nav_bringup/map/RMUC2026_spl.pgm  src/bringup/rm_nav_bringup/map/RMUC2026.pgm
-cp src/bringup/rm_nav_bringup/map/RMUC2026_spl.yaml src/bringup/rm_nav_bringup/map/RMUC2026.yaml
-cp src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd  src/bringup/rm_nav_bringup/PCD/RMUC2026.pcd
+cp src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.pgm  src/rm_bringup/rm_nav_bringup/map/RMUC2026.pgm
+cp src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.yaml src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml
+cp src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd  src/rm_bringup/rm_nav_bringup/PCD/RMUC2026.pcd
 ros2 launch rm_nav_bringup bringup_sim.launch.py world:=RMUC2026 mode:=nav \
   lio:=small_point_lio localization:=gicp nav:=rpp planner:=navfn spin_speed:=0.0 nav_rviz:=False
 python3 tools/scripts/regress/nav_smoke_regression.py --goal 0.5 3.0 --localization RMUC2026-spl
@@ -2780,7 +2780,7 @@ P0 回归（--goal 0.5 3.0 --localization RMUC2026-spl）：
 7. ⚠️ **`map/RMUC2026.pgm/.yaml` 在本次工作开始前就已经被移走**（工作树里是 `D` 状态，
    旁边有 `RMUC2026.pgm.prior` / `.yaml.prior`，`cmp` 与 `git show HEAD:` **逐字节相同**）。
    本次**没有动它们**，也没动那两个 `.prior`；GICP 验证时临时占用过这两个文件名，
-   跑完已还原成"不存在"（§6.3）。要恢复：`git checkout -- src/bringup/rm_nav_bringup/map/RMUC2026.{pgm,yaml}`。
+   跑完已还原成"不存在"（§6.3）。要恢复：`git checkout -- src/rm_bringup/rm_nav_bringup/map/RMUC2026.{pgm,yaml}`。
 8. `nav:=dwb/teb/mppi`、`localization:=icp/small_gicp/amcl` 用**新产物**都没跑（只有 `gicp` 跑了）。
 
 ---
@@ -2790,15 +2790,15 @@ P0 回归（--goal 0.5 3.0 --localization RMUC2026-spl）：
 ```bash
 # 1) 关掉 save_pcd（一行；3D 导出能力随之关闭，导航不受影响）
 sed -i 's/^        save_pcd: true /        save_pcd: false/' \
-  src/localization/rm_localization/small_point_lio/config/mid360_sim_tuned.yaml
+  src/rm_localization/rm_localization/small_point_lio/config/mid360_sim_tuned.yaml
 
 # 2) 删掉本次新增的跑图工具与文档（或直接 git revert 本次提交）
 git rm tools/scripts/mapping/{coverage_route.py,coverage_drive.py,pcd_stats.py,run_mapping_headless.sh} \
        docs/mapping_small_point_lio.md
 
 # 3) 删掉新产物（既有合成资产 RMUC2026.pgm/.yaml + PCD/RMUC2026.pcd 全程没被覆盖）
-git rm src/bringup/rm_nav_bringup/map/RMUC2026_spl.pgm src/bringup/rm_nav_bringup/map/RMUC2026_spl.yaml \
-       src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
+git rm src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.pgm src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl.yaml \
+       src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
 
 # 4) 只有改了包内文件才需要重编
 colcon build --symlink-install --packages-select small_point_lio
@@ -2818,16 +2818,16 @@ ros2 topic pub -r 10 /cmd_vel_chassis geometry_msgs/msg/Twist \
   '{linear: {x: 0.0}, angular: {z: 0.0}}'          # 停
 
 # ③ 存 2D（mapping 模式下 /map 只有 slam_toolbox 一个发布者，直接存就是你在建的图）
-ros2 run nav2_map_server map_saver_cli -f src/bringup/rm_nav_bringup/map/RMUC2026_spl -t /map \
+ros2 run nav2_map_server map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl -t /map \
   --free 0.25 --occ 0.65 --ros-args -p save_map_timeout:=60.0
 
 # ④ 存 3D（save_pcd 已在 mid360_sim_tuned.yaml 里打开；服务立刻返回，文件由后台线程写）
 ros2 service call /map_save std_srvs/srv/Trigger "{}"
-ls -la src/localization/rm_localization/small_point_lio/pcd/scan.pcd       # 等它出现（别只看服务返回！）
-cp src/localization/rm_localization/small_point_lio/pcd/scan.pcd /tmp/spl_raw.pcd
-rm src/localization/rm_localization/small_point_lio/pcd/scan.pcd           # 源码树里别留垃圾
+ls -la src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd       # 等它出现（别只看服务返回！）
+cp src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd /tmp/spl_raw.pcd
+rm src/rm_localization/rm_localization/small_point_lio/pcd/scan.pcd           # 源码树里别留垃圾
 python3 tools/scripts/mapping/pcd_stats.py /tmp/spl_raw.pcd --voxel 0.10 \
-  --out src/bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
+  --out src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_spl.pcd
 ```
 
 > ★ **2026-10-06 起，这条交互流程可以"接着上次建"**（本文 §11 的三步仍然有效，只是不必每次从零开始）：
@@ -2909,10 +2909,10 @@ python3 tools/scripts/mapping/pcd_stats.py /tmp/spl_raw.pcd --voxel 0.10 \
 **【事实】对比地图栅格**：`map/RMUL2026.yaml` = `resolution 0.05` / `origin [-2.2, -3.15, 0]`，
 `RMUL2026.pgm` 为 249×173 ⇒ 覆盖 **12.45 m × 8.65 m**（`head` PGM 头 + yaml）。
 
-**【事实】PCD 是 FAST-LIO 的**世界系累积点云**：`src/localization/rm_localization/FAST_LIO/src/laserMapping.cpp`
+**【事实】PCD 是 FAST-LIO 的**世界系累积点云**：`src/rm_localization/rm_localization/FAST_LIO/src/laserMapping.cpp`
 把每帧 `laserCloudWorld`（body→world 变换后）累加进 `pcl_wait_save`（L520-528），`map_save` 服务落盘的
 就是这个累积体（L1120-1135 → `save_to_pcd()` L1175-1181）。
-**【事实】`pcd_save_en: true`** 在 `src/localization/rm_localization/FAST_LIO/config/fastlio_mid360_sim.yaml` L47-48。
+**【事实】`pcd_save_en: true`** 在 `src/rm_localization/rm_localization/FAST_LIO/config/fastlio_mid360_sim.yaml` L47-48。
 
 **⇒ 【推断】三条关键结论（本方案的地基）**
 
@@ -2927,8 +2927,8 @@ python3 tools/scripts/mapping/pcd_stats.py /tmp/spl_raw.pcd --voxel 0.10 \
    **这一条直接决定 §D 的第一步必须是"先量墙线完整性"，而不是先写检索器。**
 
 > ⚠️ 另一个必须写进落地注意项的区别：**`/scan` 的高度带是相对 `livox_frame`，不是相对地面**。
-> `src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`：`min_height: -1.0` / `max_height: 0.1`，
-> 而 PCD 的 z 是**世界系**（出生点处 `map` 原点，`src/bringup/rm_nav_bringup/map/RMUL2026.yaml` 的 origin 与 PCD
+> `src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`：`min_height: -1.0` / `max_height: 0.1`，
+> 而 PCD 的 z 是**世界系**（出生点处 `map` 原点，`src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml` 的 origin 与 PCD
 > bbox 对齐，见上表）⇒ **拿虚拟扫描做描述子时，高度带必须"先估计地面再取相对高度"**，
 > 直接套 `[-1.0, 0.1]` 会把地面自己当成障碍。**【推断】**
 
@@ -2984,7 +2984,7 @@ only distribute the resulting work under the same license if you alter, transfor
 
 > ⚠️ 任务书里写的"同实验室"提示**不成立**，据实修正：STD 出自 **HKU MARS（Fu Zhang 组）**，
 > 与 Scan Context（KAIST / Giseop Kim & Ayoung Kim）**不是同一实验室**。
-> 有意思的是：**HKU MARS 正是我们已在用的 FAST-LIO 的作者组**（`src/localization/rm_localization/FAST_LIO/`）。
+> 有意思的是：**HKU MARS 正是我们已在用的 FAST-LIO 的作者组**（`src/rm_localization/rm_localization/FAST_LIO/`）。
 
 | 项 | 内容 |
 |---|---|
@@ -3159,7 +3159,7 @@ only distribute the resulting work under the same license if you alter, transfor
 
 ### B.3 粗位姿 → GICP 初值（**最小侵入方案：直接用现成的 `/initialpose`，零代码改动**）
 
-**【事实】GICP 节点已经具备我们需要的一切**（`src/localization/rm_localization/gicp_registration/src/gicp_registration.cpp`）：
+**【事实】GICP 节点已经具备我们需要的一切**（`src/rm_localization/rm_localization/gicp_registration/src/gicp_registration.cpp`）：
 
 - `/initialpose` 订阅：`rclcpp::QoS(rclcpp::KeepLast(10))`（**RELIABLE**），回调 `initialPoseCallback`，
   回调组 = `align_cb_group_`（L353-360）；
@@ -3239,7 +3239,7 @@ yaw0 = yaw_b + yaw_rel          # yaw_rel 来自圆周移位搜索
 ### B.5 与我们槽位的关系：**新增 `scan_context` 槽，还是给 `gicp` 加开关？**
 
 **【事实】现状**：`localization` 的 choices = `['', 'amcl', 'slam_toolbox', 'icp', 'gicp', 'cartographer']`
-（`src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py` L161-167，`choices` 在 **L164**）；
+（`src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py` L161-167，`choices` 在 **L164**）；
 `docs/localization_slots.md` §3 给出了"新增一个重定位槽的标准三步"；
 §6 决策记录已经写明"**优先考虑 `scan_context`（全局检索）+ GICP（连续型现代实现）**"这条组合；
 §2 的待补入口表里 `scan_context` 已经在册（估时 2~3 天）。
@@ -3272,8 +3272,8 @@ yaw0 = yaw_b + yaw_rel          # yaw_rel 来自圆周移位搜索
 
 | 产物 | 建议路径 | 内容 | 为什么放这 |
 |---|---|---|---|
-| **描述子库（数据）** | `src/bringup/rm_nav_bringup/SC/<world>.scdb`（二进制） | 头部魔数 + 版本；`N_r, N_s, r_max, z_ground, 高度带` 标量；逐条：`(x, y, yaw, desc[N_r*N_s] float32, ringkey[N_r] float32)` | 与 `PCD/<world>.pcd`、`map/<world>.{pgm,yaml}` **同构命名、同 world 变量驱动**（`icp_pcd_dir = PathJoinSubstitution([rm_nav_bringup_dir,'PCD',world]) + '.pcd'`，L112；`nav2_map_dir` 同型，L60）⇒ launch 里一行 `PathJoinSubstitution` 就能拼出来 |
-| **描述子库（人读元数据）** | `src/bringup/rm_nav_bringup/SC/<world>.scdb.yaml` | 生成时间、源 PCD 的 sha256、全部参数、条目数、墙线覆盖度/自距离探针结果 | **可复现性的凭据**；换 PCD 忘了重建库是这类方案最典型的静默失败 |
+| **描述子库（数据）** | `src/rm_bringup/rm_nav_bringup/SC/<world>.scdb`（二进制） | 头部魔数 + 版本；`N_r, N_s, r_max, z_ground, 高度带` 标量；逐条：`(x, y, yaw, desc[N_r*N_s] float32, ringkey[N_r] float32)` | 与 `PCD/<world>.pcd`、`map/<world>.{pgm,yaml}` **同构命名、同 world 变量驱动**（`icp_pcd_dir = PathJoinSubstitution([rm_nav_bringup_dir,'PCD',world]) + '.pcd'`，L112；`nav2_map_dir` 同型，L60）⇒ launch 里一行 `PathJoinSubstitution` 就能拼出来 |
+| **描述子库（人读元数据）** | `src/rm_bringup/rm_nav_bringup/SC/<world>.scdb.yaml` | 生成时间、源 PCD 的 sha256、全部参数、条目数、墙线覆盖度/自距离探针结果 | **可复现性的凭据**；换 PCD 忘了重建库是这类方案最典型的静默失败 |
 | **生成脚本** | `tools/gen_scan_context_db.py` | 见 C.2 | `tools/*.py` 就是"Python 工具脚本"的家（`tools/README.md` 布局约定）；与 `tools/pcd_to_grid_map.py`（同样是"PCD → 离线地图资产"）并列 |
 | **探针/验收脚本** | `tools/scan_context_probe.py` | §D 的 A1 自测（可视 + 出判据） | 同上；与 `tools/check_map_reachable.py`（跑 nav 前必跑的检查器）在同一生态位 |
 | **（可选）可视化** | `tools/scan_context_viz.py` | 把描述子画成图（ring×sector 热图）、把虚拟位姿与命中位置画在栅格图上 | 误检索排查时省一半时间 |
@@ -3392,7 +3392,7 @@ GICP 现有参数是 `max_correspondence_distance: 1.5 m`（≈ COD `max_dist_sq
 
 ### E.1 集成三步（照抄 `docs/localization_slots.md` §3 的既定流程）【推断】
 
-**步 1 —— `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py`**
+**步 1 —— `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py`**
 
 1. `declare_localization_cmd` 的 choices 加 `'scan_context'`（现 **L164**，整个 declare 块 L161-167），并更新 `description`
    （照现有写法把"需要哪些资产"写进描述里）；
@@ -3405,7 +3405,7 @@ GICP 现有参数是 `max_correspondence_distance: 1.5 m`（≈ COD `max_dist_sq
 3. **注意**：`map_server` 的条件目前是 `mode=='nav' and localization != 'slam_toolbox' and != 'amcl'`
    （L458-464）⇒ 新槽**自动满足**，无需改动。【事实，读现有条件即可确认】
 
-**步 2 —— 参数文件放 `src/localization/rm_localization/<pkg>/config/`**
+**步 2 —— 参数文件放 `src/rm_localization/rm_localization/<pkg>/config/`**
 
 - 新包参数文件（照 gicp 的风格把"为什么是这个值"写进注释里）；
 - **必须只发 `map→odom`**：因为 TF 仍由内部那个 gicp 节点发，检索节点**一个 TF 都不发**
@@ -3565,17 +3565,17 @@ class PolarRangeDescriptor {              // 纯计算，无 ROS 依赖（可被
 - nanoflann（SC/STD/Contour Context 都用到）：<https://github.com/jlblancoc/nanoflann>
 
 **本仓库内依据（供自查）**
-- `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py`：L60 `nav2_map_dir`、L112 `icp_pcd_dir`、
+- `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py`：L60 `nav2_map_dir`、L112 `icp_pcd_dir`、
   L161-167 `localization` declare（**choices 在 L164**）、L268-280 p2l 节点、
   L419-431 `icp` 分支 / L434-452 `gicp` 分支、L458-465 `map_server` 条件
-- `src/localization/rm_localization/gicp_registration/src/gicp_registration.cpp`：L353-360 `/initialpose` 订阅（RELIABLE）、
+- `src/rm_localization/rm_localization/gicp_registration/src/gicp_registration.cpp`：L353-360 `/initialpose` 订阅（RELIABLE）、
   L717-748 `initialPoseCallback`（语义 `T_map_odom = T_map_base · T_base_odom`）
-- `src/localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml`：两级 leaf 0.10/0.05、
+- `src/rm_localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml`：两级 leaf 0.10/0.05、
   `max_correspondence_distance 1.5`、`tf_lookahead_sec 0.45`、`fitness_score_warn 0.05`、`max_fitness_score 0.3`
-- `src/localization/rm_localization/FAST_LIO/src/laserMapping.cpp`：L520-528 累积 `laserCloudWorld`、L1120-1135 `map_save`、L1175-1181 `save_to_pcd`
-- `src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`：`min_height -1.0` / `max_height 0.1` /
+- `src/rm_localization/rm_localization/FAST_LIO/src/laserMapping.cpp`：L520-528 累积 `laserCloudWorld`、L1120-1135 `map_save`、L1175-1181 `save_to_pcd`
+- `src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`：`min_height -1.0` / `max_height 0.1` /
   `angle_min -3.14159` / `angle_max 3.14159` / `angle_increment 0.0043` / `range_max 10.0` / `range_min 0.05`
-- `src/bringup/rm_nav_bringup/map/RMUL2026.yaml`：`resolution 0.05` / `origin [-2.2,-3.15,0]`
+- `src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml`：`resolution 0.05` / `origin [-2.2,-3.15,0]`
 - `docs/localization_slots.md` §1.1 / §2 / §3 / §4 / §6 / §7；`docs/algorithm_matrix.md` §九 / §9.1；
   `docs/3d_to_2d_survey.md`；`docs/rm_algorithm_catalog.md` L140 / L145 / L158 / L174；
   `docs/glossary.md` L23；`tools/README.md`（`pcd_to_grid_map.py` / `replay_scan_grid.py` / `analyze_slam_bag.py`）
@@ -3618,20 +3618,20 @@ class PolarRangeDescriptor {              // 纯计算，无 ROS 依赖（可被
 
 ```bash
 S=tools/scripts/analysis/scan_context_asset_probe.py
-P=src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd
-C=src/bringup/rm_nav_bringup/PCD/RMUL.pcd
+P=src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd
+C=src/rm_bringup/rm_nav_bringup/PCD/RMUL.pcd
 
 # ① 主资产 + 对照组（默认：cell 0.15 / 高度带 0.20 m 以上 / 1440 bins / r≤10 m / 20 位姿）
 python3 $S --pcd $P $C --ascii-map --ascii-width 100 --json .tmp_cache/sc_probe/main.json > .tmp_cache/sc_probe/main.log
 
 # ② 与 cartographer 栅格图的重合度 + 顶视图 PNG（RMUL2026）
 python3 $S --pcd $P --ascii-map \
-  --map-png src/bringup/rm_nav_bringup/map/RMUL2026.pgm --map-resolution 0.05 --map-origin=-2.2,-3.15 \
+  --map-png src/rm_bringup/rm_nav_bringup/map/RMUL2026.pgm --map-resolution 0.05 --map-origin=-2.2,-3.15 \
   --render-png .tmp_cache/sc_probe/r26_overlay.png --json .tmp_cache/sc_probe/r26_overlap.json > .tmp_cache/sc_probe/r26_overlap.log
 
 # ③ 同上（对照 RMUL，用 RMUL.yaml 的 origin）
 python3 $S --pcd $C --ascii-map \
-  --map-png src/bringup/rm_nav_bringup/map/RMUL.pgm --map-resolution 0.05 --map-origin=-3.75,-4.54 \
+  --map-png src/rm_bringup/rm_nav_bringup/map/RMUL.pgm --map-resolution 0.05 --map-origin=-3.75,-4.54 \
   --render-png .tmp_cache/sc_probe/rmul_overlay.png --json .tmp_cache/sc_probe/rmul_overlap.json > .tmp_cache/sc_probe/rmul_overlap.log
 
 # ④ 参数敏感性（各自输出到 .tmp_cache/sc_probe/<name>.log|.json）
@@ -3786,7 +3786,7 @@ python3 $S --help
 
 **RMUL2026 的全部结构都挤在 0.21~0.55 m 这一层壳里**（>0.5 m 只有 22 点）；对照 RMUL 一直到 14 m 都有大量结构。
 另：查询侧 `/scan` 实际能看到的带是 **(0.05, 0.33] m**，出处：
-`src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml` 的 `min_height: -1.0 / max_height: 0.1`（**livox 系**，`target_frame: ""` ⇒ 不做变换；源码 `pointcloud_to_laserscan_node.cpp` L198 直接比 `*iter_z`），
+`src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml` 的 `min_height: -1.0 / max_height: 0.1`（**livox 系**，`target_frame: ""` ⇒ 不做变换；源码 `pointcloud_to_laserscan_node.cpp` L198 直接比 `*iter_z`），
 配 `linefit.../config/segmentation_sim.yaml` 的 `sensor_height: 0.226`（地面在 z_livox = −0.226）⇒ 上限 0.1 + 0.226 = **0.326 m**；下限来自 `max_dist_to_line: 0.05`（离地 5 cm 内算地面被删）。
 ⇒ **库侧用 [0.20, ∞) 与查询侧 (0.05, 0.33] 只在 [0.20, 0.33] 这一段重叠**。
 
@@ -4207,7 +4207,7 @@ python3 tools/scripts/analysis/scan_context_samesource_gate.py --self-test
 ## 来源 10/12：`mapping/map_assets.md`
 
 
-> **一句话定位**：`src/bringup/rm_nav_bringup/map/` 与 `src/bringup/rm_nav_bringup/PCD/` 里**哪两个文件是"当前默认资产"**、
+> **一句话定位**：`src/rm_bringup/rm_nav_bringup/map/` 与 `src/rm_bringup/rm_nav_bringup/PCD/` 里**哪两个文件是"当前默认资产"**、
 > 每个文件是什么 / 哪来的 / 实测多好 / 谁在引用它、以及**以后怎么换图、怎么回滚**。
 > 动地图相关的东西（换先验、重跑建图、清理存档）先看这一份。
 >
@@ -4221,8 +4221,8 @@ python3 tools/scripts/analysis/scan_context_samesource_gate.py --self-test
 
 | 槽位 | 文件 | 谁在默认读它 | 当前内容（2026-10-07 提升后） |
 |---|---|---|---|
-| 2D 先验（nav2 栅格） | `src/bringup/rm_nav_bringup/map/RMUC2026.yaml` → `RMUC2026.pgm` | `mode:=nav` 的 map_server（launch 默认 `map_yaml:=<share>/map/<world>.yaml`） | `577 x 326 @ 0.05 m`，`origin [-25.2, -9.09, 0]`，占用 9769 / 自由 146198 / 未知 32135 |
-| 3D 先验（点云） | `src/bringup/rm_nav_bringup/PCD/RMUC2026.pcd` | `localization:=gicp \| icp \| small_gicp`（launch 里 `pcd_path = <share>/PCD/<world>.pcd`） | **203,352 点 / 6.51 MB**，8 字段（x y z intensity + 4），体素 0.10 m |
+| 2D 先验（nav2 栅格） | `src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml` → `RMUC2026.pgm` | `mode:=nav` 的 map_server（launch 默认 `map_yaml:=<share>/map/<world>.yaml`） | `577 x 326 @ 0.05 m`，`origin [-25.2, -9.09, 0]`，占用 9769 / 自由 146198 / 未知 32135 |
+| 3D 先验（点云） | `src/rm_bringup/rm_nav_bringup/PCD/RMUC2026.pcd` | `localization:=gicp \| icp \| small_gicp`（launch 里 `pcd_path = <share>/PCD/<world>.pcd`） | **203,352 点 / 6.51 MB**，8 字段（x y z intensity + 4），体素 0.10 m |
 
 * 两份都来自**同一次实跑建图会话** `RMUC2026_v3`（2026-10-07 00:46–01:15，`world:=RMUC2026`、
   `lio:=small_point_lio`、`mapper:=slam_toolbox`）⇒ 2D 与 3D **同源同场次**（这是本次提升的一个理由）。
@@ -4255,14 +4255,14 @@ python3 tools/scripts/analysis/scan_context_samesource_gate.py --self-test
 2. **会话存档一律不入库**（几十 MB 的 `.posegraph/.data`）；`*.prev-*` 是回滚链，也不入库。
 3. 备份代默认保留**最新 2~3 代**（`map_archive.sh` 的 `keep=3` 语义）；更老的可以搬 `attic/`（本次没有更老的）。
 4. 存档的"属于哪个 world / 哪个出生点"由 sidecar `.meta.yaml` 记录，续建前由
-   `src/bringup/rm_nav_bringup/scripts/map_asset_guard.py` 校验（`map` 系 = **出生点相对系**，
+   `src/rm_bringup/rm_nav_bringup/scripts/map_asset_guard.py` 校验（`map` 系 = **出生点相对系**，
    换 world 就是换原点 ⇒ 串味的地图叠在一起 = 假墙）。
 
 ---
 
 ## 2. 清单（逐个文件）
 
-### 2.1 `src/bringup/rm_nav_bringup/map/`
+### 2.1 `src/rm_bringup/rm_nav_bringup/map/`
 
 | 文件 | 大小 | mtime | 它是什么 / 哪来的 | 实测质量 | 处置 |
 |---|---|---|---|---|---|
@@ -4281,7 +4281,7 @@ python3 tools/scripts/analysis/scan_context_samesource_gate.py --self-test
 | `.session.yaml` | 661 B | 2026-10-07 01:01 | 上一次 launch 写的会话状态（`map_name=RMUC2026_v3`、`world=RMUC2026`、launch cmdline、`session_pid`） | — | **保留**（`map/../.gitignore` 已忽略；`map_archive.sh` 的证据链之一） |
 | `RMUC.{pgm,yaml,posegraph,data}`、`RMUL.{pgm,yaml,posegraph,data}`、`RMUL2026.{pgm,yaml,pbstream}`、`RMUL2026_world_backup.{pgm,yaml}` | 见目录 | 2026-02-04 / 2026-09-23 | **其它 world** 的资产（RMUC / RMUL / RMUL2026） | 未在本次范围内重测 | **保留**（`RMUC.yaml`/`RMUL*.yaml` 是各 world 的 nav 默认图） |
 
-### 2.2 `src/bringup/rm_nav_bringup/PCD/`
+### 2.2 `src/rm_bringup/rm_nav_bringup/PCD/`
 
 | 文件 | 大小 | mtime | 它是什么 / 哪来的 | 实测质量 | 处置 |
 |---|---|---|---|---|---|
@@ -4425,7 +4425,7 @@ install/gicp_registration/lib/gicp_registration/gicp_selfsim_probe \
 ### 4.2 覆盖（**就地**，先备份）
 
 ```bash
-cd src/bringup/rm_nav_bringup
+cd src/rm_bringup/rm_nav_bringup
 D=$(date +%Y%m%d)
 cp -p map/RMUC2026.pgm  map/RMUC2026.pgm.bak-$D      # ① 备份（三条都要）
 cp -p map/RMUC2026.yaml map/RMUC2026.yaml.bak-$D
@@ -4448,7 +4448,7 @@ ls -l map/RMUC2026.pgm map/RMUC2026.yaml PCD/RMUC2026.pcd   # ④ 三个都必�
 ```bash
 # 只录静止基线、不发目标（最省事的"换了图还能不能起来 + gicp 读数正不正常"）
 bash tools/scripts/diag/run_nav_lio_timeline.sh --tag promoted --no-goal \
-     --domain 95 --port 11595 --map-yaml "$PWD/src/bringup/rm_nav_bringup/map/RMUC2026.yaml"
+     --domain 95 --port 11595 --map-yaml "$PWD/src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml"
 # 想连导航一起验：把 --no-goal 去掉，加 --goal X Y（默认 = 用户那次撞坡脚的目标 -12.64 -0.31）
 ```
 
@@ -4465,7 +4465,7 @@ bash tools/scripts/diag/run_nav_lio_timeline.sh --tag promoted --no-goal \
 ### 4.4 回滚（一条命令）
 
 ```bash
-cd src/bringup/rm_nav_bringup
+cd src/rm_bringup/rm_nav_bringup
 cp -f map/RMUC2026.pgm.bak-<日期>  map/RMUC2026.pgm
 cp -f map/RMUC2026.yaml.bak-<日期> map/RMUC2026.yaml
 cp -f PCD/RMUC2026.pcd.bak-<日期>  PCD/RMUC2026.pcd
@@ -4576,7 +4576,7 @@ md5sum map/RMUC2026.pgm map/RMUC2026.yaml PCD/RMUC2026.pcd   # 与 §4.4 记录�
 ros2 launch rm_nav_bringup bringup_sim.launch.py world:=RMUL2026 mode:=mapping lio:=fastlio mapper:=cartographer spin_speed:=0.0
 # 走完一圈后导出
 ros2 service call /finish_trajectory cartographer_ros_msgs/srv/FinishTrajectory "{trajectory_id: 0}"
-ros2 service call /write_state cartographer_ros_msgs/srv/WriteState "{filename: '<绝对路径>/src/bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
+ros2 service call /write_state cartographer_ros_msgs/srv/WriteState "{filename: '<绝对路径>/src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
 ```
 
 > 原 `generate_cartographer_pbstream.sh` / `quick_start_cartographer.sh` 已于 2026-09 删除：
@@ -4589,10 +4589,10 @@ ros2 service call /write_state cartographer_ros_msgs/srv/WriteState "{filename: 
 ### 准备工作
 
 确保以下文件存在：
-- ✅ `src/localization/rm_localization/cartographer_ros/configuration_files/cartographer.lua` - 建图配置
-- ✅ `src/localization/rm_localization/cartographer_ros/configuration_files/cartographer_localization.lua` - 纯定位配置
-- ✅ `src/bringup/rm_nav_bringup/map/RMUL2026.yaml` - 地图配置
-- ✅ `src/bringup/rm_nav_bringup/map/RMUL2026.pgm` - 地图图像
+- ✅ `src/rm_localization/rm_localization/cartographer_ros/configuration_files/cartographer.lua` - 建图配置
+- ✅ `src/rm_localization/rm_localization/cartographer_ros/configuration_files/cartographer_localization.lua` - 纯定位配置
+- ✅ `src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml` - 地图配置
+- ✅ `src/rm_bringup/rm_nav_bringup/map/RMUL2026.pgm` - 地图图像
 
 ### 步骤 1: 启动 Gazebo 仿真
 
@@ -4614,7 +4614,7 @@ source install/setup.bash
 cd ~/HzMi_rmsimulation
 source install/setup.bash
 ros2 launch cartographer_ros cartographer.launch.py \
-  configuration_directory:="src/localization/rm_localization/cartographer_ros/configuration_files" \
+  configuration_directory:="src/rm_localization/rm_localization/cartographer_ros/configuration_files" \
   configuration_basename:="cartographer.lua"
 ```
 
@@ -4678,7 +4678,7 @@ ros2 service call /finish_trajectory \
 ```bash
 ros2 service call /write_state \
   cartographer_ros_msgs/srv/WriteState \
-  "{filename: 'src/bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
+  "{filename: 'src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
 ```
 
 #### 4.3 （可选）保存栅格地图验证
@@ -4686,7 +4686,7 @@ ros2 service call /write_state \
 ```bash
 ros2 service call /write_assets \
   cartographer_ros_msgs/srv/WriteAssets \
-  "{stem: 'src/bringup/rm_nav_bringup/map/RMUL2026_carto', image_format: 'png'}"
+  "{stem: 'src/rm_bringup/rm_nav_bringup/map/RMUL2026_carto', image_format: 'png'}"
 ```
 
 这会生成：
@@ -4699,7 +4699,7 @@ ros2 service call /write_assets \
 
 ```bash
 # 检查文件
-ls -lh src/bringup/rm_nav_bringup/map/RMUL2026.pbstream
+ls -lh src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream
 
 # 预期输出示例：
 # -rw-r--r-- 1 user user 2.3M Mar 21 10:30 RMUL2026.pbstream
@@ -4714,7 +4714,7 @@ ls -lh src/bringup/rm_nav_bringup/map/RMUL2026.pbstream
 ### 复制文件
 
 ```bash
-cp ~/HzMi_rmsimulation/src/bringup/rm_nav_bringup/map/RMUL2026.pbstream \
+cp ~/HzMi_rmsimulation/src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream \
    /path/to/target_project/maps/
 ```
 
@@ -4725,7 +4725,7 @@ cd /path/to/target_project
 source install/setup.bash
 
 ros2 launch cartographer_ros cartographer.launch.py \
-  configuration_directory:="src/localization/rm_localization/cartographer_ros/configuration_files" \
+  configuration_directory:="src/rm_localization/rm_localization/cartographer_ros/configuration_files" \
   configuration_basename:="cartographer_localization.lua" \
   load_state_filename:="maps/RMUL2026.pbstream"
 ```
@@ -4995,7 +4995,7 @@ cd ~/HzMi_rmsimulation
 source install/setup.bash
 
 ros2 launch cartographer_ros cartographer.launch.py \
-  configuration_directory:="src/localization/rm_localization/cartographer_ros/configuration_files" \
+  configuration_directory:="src/rm_localization/rm_localization/cartographer_ros/configuration_files" \
   configuration_basename:="cartographer.lua"
 ```
 
@@ -5142,20 +5142,20 @@ Status: Trajectory 0 finished.
 ```bash
 ros2 service call /write_state \
   cartographer_ros_msgs/srv/WriteState \
-  "{filename: 'src/bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
+  "{filename: 'src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream', include_unfinished_submaps: false}"
 ```
 
 **预期输出**：
 
 ```text
 Success: true
-Status: State written to src/bringup/rm_nav_bringup/map/RMUL2026.pbstream
+Status: State written to src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream
 ```
 
 ### 6.3 验证
 
 ```bash
-ls -lh src/bringup/rm_nav_bringup/map/RMUL2026.pbstream
+ls -lh src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream
 ```
 
 【引用】`立即开始建图.md` 给的预期输出样例：
@@ -5173,7 +5173,7 @@ ls -lh src/bringup/rm_nav_bringup/map/RMUL2026.pbstream
 1. **复制 `.pbstream` 到目标项目**
 
 ```bash
-cp src/bringup/rm_nav_bringup/map/RMUL2026.pbstream \
+cp src/rm_bringup/rm_nav_bringup/map/RMUL2026.pbstream \
    /path/to/target_project/maps/
 ```
 
@@ -5181,7 +5181,7 @@ cp src/bringup/rm_nav_bringup/map/RMUL2026.pbstream \
 
 ```bash
 ros2 launch cartographer_ros cartographer.launch.py \
-  configuration_directory:="src/localization/rm_localization/cartographer_ros/configuration_files" \
+  configuration_directory:="src/rm_localization/rm_localization/cartographer_ros/configuration_files" \
   configuration_basename:="cartographer_localization.lua" \
   load_state_filename:="maps/RMUL2026.pbstream"
 ```
@@ -5210,8 +5210,8 @@ ros2 launch cartographer_ros cartographer.launch.py \
 | 主题 | 快照里的做法（2026-09） | 现行（【引用】源码/文档） | 差异性质 |
 |---|---|---|---|
 | 启动方式 | `./start_sentinel.sh -w RMUL2026 -m mapping --lio false`（只起 Gazebo）+ 另起 `cartographer_ros` | `ros2 launch rm_nav_bringup bringup_sim.launch.py mode:=mapping lio:=<...> mapper:=cartographer` 一体化；`lio` 的合法取值是 `fastlio｜pointlio｜small_point_lio｜none｜cartographer`（**没有 `false`**，要"不起 LIO"用 **`none`**） | 【引用】`bringup_sim.launch.py:1544-1558`；【推断】`--lio false` 在今天的 launch 上会被当成非法值/被包装脚本改写 ⇒ **别照抄** |
-| Cartographer 入口 | `ros2 launch cartographer_ros cartographer.launch.py ...` | 仓库内已有 [`cartographer_sim.launch.py`](../src/bringup/rm_nav_bringup/launch/cartographer_sim.launch.py)，由 `mapper:=cartographer` 分支调用；纯定位用 `configuration_basename:=cartographer_localization.lua` + `load_state_filename` + `load_frozen_state:=true` | 【引用】该 launch 头部注释（建图/纯定位两种用法） |
-| 手动 Gazebo launch | `ros2 launch rm_nav_bringup gazebo_rmul2026.launch.py` | **该文件名在当前 `launch/` 下不存在**（目录里只有 `bringup_sim.launch.py`、`cartographer_sim.launch.py`） | 【引用】`ls src/bringup/rm_nav_bringup/launch/`；【推断】这条老命令已不可用，世界选择改由 `world:=` 参数完成 |
+| Cartographer 入口 | `ros2 launch cartographer_ros cartographer.launch.py ...` | 仓库内已有 [`cartographer_sim.launch.py`](../src/rm_bringup/rm_nav_bringup/launch/cartographer_sim.launch.py)，由 `mapper:=cartographer` 分支调用；纯定位用 `configuration_basename:=cartographer_localization.lua` + `load_state_filename` + `load_frozen_state:=true` | 【引用】该 launch 头部注释（建图/纯定位两种用法） |
+| 手动 Gazebo launch | `ros2 launch rm_nav_bringup gazebo_rmul2026.launch.py` | **该文件名在当前 `launch/` 下不存在**（目录里只有 `bringup_sim.launch.py`、`cartographer_sim.launch.py`） | 【引用】`ls src/rm_bringup/rm_nav_bringup/launch/`；【推断】这条老命令已不可用，世界选择改由 `world:=` 参数完成 |
 | 落盘脚本 | 手敲 `/finish_trajectory` + `/write_state`（本文 §6） | 仍是同两条原生服务（runbook §5 逐字保留）；另有 `tools/scripts/mapping/{save_grid_map.sh,save_pcd.sh}` 负责 2D 栅格与 3D 点云 | 【引用】`docs/mapping/README.md`、`tools/scripts/mapping/` |
 | 现行总览 | — | 建图 → runbook §1（含落盘三件套 §1.1）；边建图边导航 → §1.2；cartographer 建图/纯定位 → §5/§6 | 【引用】`docs/mapping/README.md` 顶部状态说明 |
 

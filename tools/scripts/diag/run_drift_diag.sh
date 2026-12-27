@@ -19,7 +19,7 @@
 #   # 续建（污染存档复现）：把 --resume-from 指的存档**复制**成 map_name 那份再续建
 #   bash tools/scripts/diag/run_drift_diag.sh --lio small_point_lio --tag resume \
 #        --domain 94 --port 11542 --map-name RMUC2026_diagresume \
-#        --resume-from src/bringup/rm_nav_bringup/map/RMUC2026_cont
+#        --resume-from src/rm_bringup/rm_nav_bringup/map/RMUC2026_cont
 #
 # 产物（路径都会打印）：
 #   <out-dir>/<tag>.log            launch 全量日志
@@ -64,7 +64,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$TAG" ] || TAG="$LIO"
 [ -n "$OUT_DIR" ] || OUT_DIR="$WS/.tmp_cache/diag/$TAG"
-MAP_DIR="$WS/src/bringup/rm_nav_bringup/map"
+MAP_DIR="$WS/src/rm_bringup/rm_nav_bringup/map"
 mkdir -p "$OUT_DIR" "$MAP_DIR" "$WS/$IMG_DIR" "/tmp/gzhome-diag$TAG"
 
 LOG="$OUT_DIR/$TAG.log"

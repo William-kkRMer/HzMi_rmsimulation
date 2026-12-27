@@ -27,11 +27,11 @@
 用法：
   # 主资产 + 对照组（一条命令跑两份 PCD）
   python3 tools/scripts/analysis/scan_context_asset_probe.py \\
-      --pcd src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd src/bringup/rm_nav_bringup/PCD/RMUL.pcd
+      --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL.pcd
 
   # 只跑一份、改参数、落 JSON 到 .tmp_cache
   python3 tools/scripts/analysis/scan_context_asset_probe.py \\
-      --pcd src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd --bins 360 --height-band 0.20,0.35 \\
+      --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd --bins 360 --height-band 0.20,0.35 \\
       --json .tmp_cache/sc_probe.json --render-png .tmp_cache/sc_probe.png
 
 注意：`--height-band` 的上下界都是**地面以上**的高度（自动地面 = z 的 5% 分位，与 plan §A.0 同法），
@@ -1156,14 +1156,14 @@ def build_parser():
         epilog="""示例：
   # 主资产 + 对照（RMUL 有 14.4 m 竖直结构）
   python3 tools/scripts/analysis/scan_context_asset_probe.py \\
-      --pcd src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd src/bringup/rm_nav_bringup/PCD/RMUL.pcd
+      --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL.pcd
 
   # 只跑主资产，改 bins/高度带，落 JSON + PNG 到 .tmp_cache
   python3 tools/scripts/analysis/scan_context_asset_probe.py \\
-      --pcd src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd --bins 360 --height-band 0.20,0.35 \\
+      --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd --bins 360 --height-band 0.20,0.35 \\
       --json .tmp_cache/sc_probe.json \\
       --render-png .tmp_cache/sc_probe_RMUL2026.png \\
-      --map-png src/bringup/rm_nav_bringup/map/RMUL2026.pgm --map-resolution 0.05 --map-origin -2.2,-3.15
+      --map-png src/rm_bringup/rm_nav_bringup/map/RMUL2026.pgm --map-resolution 0.05 --map-origin -2.2,-3.15
 
 判读：墙长估计 vs 包围盒周长的一半；中位(互距离)/中位(自距离) ≥ 5 ⇒ 描述子可用；
 最大角度缺口大 ⇒ 轮廓不闭合（射线会从缺口漏出去 ⇒ 检索退化）。

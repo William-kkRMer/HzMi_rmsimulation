@@ -26,7 +26,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-BASE_WORLD = os.path.join(REPO, 'src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/'
+BASE_WORLD = os.path.join(REPO, 'src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/'
                                 'RMUL2026_world/RMUL2026_world.world')
 WHEELS = ('l6', 'l7', 'l8', 'l9')
 STEER = ('j2', 'j3', 'j4', 'j5')

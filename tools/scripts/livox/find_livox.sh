@@ -56,5 +56,5 @@ ip neigh show dev "$IFACE" | grep -iE "^$PREFIX\.|47:" | sed 's/^/  /' || true
 echo
 echo "== 若上面列出了 IP，回填到配置 =="
 WS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-echo "  $WS_DIR/src/driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json"
+echo "  $WS_DIR/src/rm_driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json"
 echo "  改 lidar_configs[0].ip 后重跑 start_livox_mid360.sh"

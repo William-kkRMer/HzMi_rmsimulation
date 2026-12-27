@@ -122,7 +122,7 @@ if [ "$DRIVE" = 1 ]; then
   # 口径说明：漂移量是"odom 位移 − 真值位移"（探针里的本仓惯例），有运动才有意义。
   # ⚠️ 注入点 = `/cmd_vel_chassis`（mecanum 插件订阅的那个话题；`fake_vel_transform` 是
   #    **事件驱动**地把 `/cmd_vel` 转发到这里，不会持续发布零速来覆盖我们 —— 源码
-  #    `src/nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp:31,33,82`）。
+  #    `src/rm_nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp:31,33,82`）。
   #    publisher 的 stderr 落盘（drive.log），否则"没动"时分不清是"没发出去"还是"发出去没被执行"。
   echo "=== [run] --drive 注入点 = /cmd_vel_chassis 的发布者/订阅者 ===" | tee -a "$OUT/mount_evidence.txt"
   timeout 15 ros2 topic info /cmd_vel_chassis -v 2>&1 | head -14 | tee -a "$OUT/mount_evidence.txt"

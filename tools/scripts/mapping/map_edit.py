@@ -27,7 +27,7 @@
 
 典型用法：
     # 看一眼
-    python3 tools/scripts/mapping/map_edit.py stats src/bringup/rm_nav_bringup/map/RMUC2027_v2.pgm
+    python3 tools/scripts/mapping/map_edit.py stats src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.pgm
     # 去反光 + 补墙洞，出对比图
     python3 tools/scripts/mapping/map_edit.py despeckle <pgm> --min-neighbors 2 --dry-run
     python3 tools/scripts/mapping/map_edit.py fill <pgm> --min-occ 6 --dry-run

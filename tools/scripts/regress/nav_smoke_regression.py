@@ -852,7 +852,7 @@ def main():
                     print("     判读：occupied = 撞墙/在膨胀带里；unknown = 雷达还没扫到（先让车走一段或换点）；"
                           "out_of_map = 超出地图范围（换点，或确认 map 系/地图资产是否对）", flush=True)
                     print("     选点工具：/usr/bin/python3 tools/check_map_reachable.py --map "
-                          "src/bringup/rm_nav_bringup/map/<world>.yaml --start <起点> --goal "
+                          "src/rm_bringup/rm_nav_bringup/map/<world>.yaml --start <起点> --goal "
                           "%.2f %.2f（见 docs/smoke_test_runbook.md §0.6）"
                           % (a.goal[0], a.goal[1]), flush=True)
                     print("     坚持要发这个点：加 --no-precheck", flush=True)

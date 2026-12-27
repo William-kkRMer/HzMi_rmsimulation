@@ -5,6 +5,8 @@
 > 本项目基于 [深圳北理莫斯科大学 北极熊战队](https://gitee.com/SMBU-POLARBEAR/HzMi_rmsimulation) 的 RM 哨兵导航仿真项目（原 `PB_RM_Simulation` / `pb_rm_simulation`）改造而来，在此向原作者 Lihan Chen 及北极熊战队致以诚挚感谢。
 >
 > 📄 **第三方组件署名与许可证：见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)**（本仓仅做集成与适配，核心算法版权归各上游原作者）。
+>
+> 🧭 **最近的结构调整、未完成事项与交接说明：见 [`README_TASKS.md`](README_TASKS.md)**。
 
 ## 一. 项目介绍
 
@@ -158,7 +160,7 @@
 # 换模式 / 换地图 / 开 UWB
 MODE=bit  ./tools/scripts/run_sim.sh          # BIT 的 MINCO 插件对（实验）
 MODE=std  ./tools/scripts/run_sim.sh          # 原版 nav2（navfn+dwb）作对照
-MAP_YAML=$PWD/src/bringup/rm_nav_bringup/map/RMUC2027_cad.yaml ./tools/scripts/run_sim.sh
+MAP_YAML=$PWD/src/rm_bringup/rm_nav_bringup/map/RMUC2027_cad.yaml ./tools/scripts/run_sim.sh
 UWB=1     ./tools/scripts/run_sim.sh          # 真值当 UWB 用，压定位跳变
 ```
 
@@ -242,7 +244,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \
 4. `localization` (仅 `mode:=nav` 时本参数有效) —— 重定位实现:
    - `slam_toolbox` - 使用 [slam_toolbox](https://github.com/SteveMacenski/slam_toolbox) localization 模式定位，动态场景中效果更好
    - `amcl` - 使用 [AMCL](https://navigation.ros.org/configuration/packages/configuring-amcl.html) 经典算法定位
-   - `icp` - 使用 [icp_registration](https://github.com/baiyeweiguang/CSU-RM-Sentry/tree/main/src/localization/rm_localization/icp_registration)，仅在第一次启动或者手动设置 /initialpose 时进行点云配准。获得初始位姿后只依赖 LIO 进行定位，没有回环检测，在长时间运行后可能会出现累积误差。
+   - `icp` - 使用 [icp_registration](https://github.com/baiyeweiguang/CSU-RM-Sentry/tree/main/src/rm_localization/rm_localization/icp_registration)，仅在第一次启动或者手动设置 /initialpose 时进行点云配准。获得初始位姿后只依赖 LIO 进行定位，没有回环检测，在长时间运行后可能会出现累积误差。
 
     Tips:
     1. AMCL 的初始位姿已由 launch **按 `world` 自动注入**（`set_initial_pose: true`，RMUC/RMUL 为 `(0,0)`、RMUL2026 为 `(4.3,3.35)`，依据见 `docs/05-operations.md`），无需再手动给；运行中仍可用 rviz2 的 `2D Pose Estimate` 或 `/initialpose` 覆盖。
@@ -345,7 +347,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \
     nav_rviz:=True
     ```
 
-    Tips: 栅格地图文件和 pcd 文件需具为相同名称，分别存放在 `src/bringup/rm_nav_bringup/map` 和 `src/bringup/rm_nav_bringup/PCD` 中，启动导航时 world 指定为文件名前缀即可。
+    Tips: 栅格地图文件和 pcd 文件需具为相同名称，分别存放在 `src/rm_bringup/rm_nav_bringup/map` 和 `src/rm_bringup/rm_nav_bringup/PCD` 中，启动导航时 world 指定为文件名前缀即可。
 
 ### 3.4 小工具 - 键盘控制
 
@@ -423,8 +425,8 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 不再依赖 nav2 的 planner / controller 插件与行为树，而是走自己的调度。
 
 > 上游原件保留在 `third_party/tdt-nav-kit/`（含 LICENSE）；本仓用的是
-> `src/nav/rm_tdt_planner/src/tdt/` 下的副本 + `planner.cpp` / `nav_l0_perception.cpp`（适配层）、
-> `src/nav/rm_tdt_local_controller/src/controller.cpp`（控制适配）。
+> `src/rm_nav/rm_tdt_planner/src/tdt/` 下的副本 + `planner.cpp` / `nav_l0_perception.cpp`（适配层）、
+> `src/rm_nav/rm_tdt_local_controller/src/controller.cpp`（控制适配）。
 
 ### 6. 关于去畸变
 
@@ -458,7 +460,7 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 | **SMBU 北极熊 24 赛季**（HzMi_rmsimulation / pb_rmsimulation） | <https://gitee.com/SMBU-POLARBEAR/pb_rmsimulation> | **主干来源**：仿真资产、world/机器人模型、nav2 参数骨架、launch 结构 |
 | **SMBU 北极熊 25 赛季**（pb2025_sentry_nav） | <https://github.com/SMBU-PolarBear-Robotics-Team/pb2025_sentry_nav> | 同队后续版本，**参考**（未直接合并） |
 | **z-localization** | <https://github.com/mozihe/z-localization> | **定位后端**（zlio）；本仓 `rm_zlio_bridge` 把它接进 nav2 |
-| **T-DT nav kit**（东北大学 T-DT 2026） | <https://github.com/T-DT-Algorithm-2026/tdt-nav-kit> | **规划器核心算法**；本仓 `src/nav/rm_tdt_planner/src/tdt/` 为副本，插件/掩膜/逃逸/控制器为自研 |
+| **T-DT nav kit**（东北大学 T-DT 2026） | <https://github.com/T-DT-Algorithm-2026/tdt-nav-kit> | **规划器核心算法**；本仓 `src/rm_nav/rm_tdt_planner/src/tdt/` 为副本，插件/掩膜/逃逸/控制器为自研 |
 | **navi_minco_bit** | <https://github.com/Walker152/navi_minco_bit> | **BIT 的 MINCO 规划+控制**（`MODE=bit`）；ROGMap 也经它引入 |
 | **small_point_lio** | <https://github.com/yancey2023/small_point_lio> | **LIO 备选**（`lio:=small_point_lio`） |
 | **COD 2026 导航** | <https://gitee.com/codnavgation/cod_-rm2026_-navigation> | **只读参考**（`third_party/cod_nav_2026`，不参与构建） |
@@ -472,4 +474,3 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 
 **约定**：本表只说明"来源与用途"，不声称衍生关系；具体到包级/函数级的对照见
 `docs/06-tdt.md`（T-DT 全链对照）与后记第 5 点（规划器哪些是上游、哪些是自研）。
-

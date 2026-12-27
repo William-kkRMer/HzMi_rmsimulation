@@ -11,8 +11,8 @@
 用法：
     # ① 全局对账（静态图判自由但场地高度 > 阈值的格有多少、在哪）
     python3 tools/scripts/regress/field_mesh_vs_map.py --world RMUC2026 \\
-        --stl src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl \\
-        --map src/bringup/rm_nav_bringup/map/RMUC2026.yaml --cell 0.05
+        --stl src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl \\
+        --map src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml --cell 0.05
 
     # ② 带上执行轨迹（probe 的 samples.jsonl）：逐点的场地高度 + 撞击时刻附近的高度分布
     python3 tools/scripts/regress/field_mesh_vs_map.py --world RMUC2026 \\
@@ -104,8 +104,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--world", default="RMUC2026")
     ap.add_argument("--stl", default=None,
-                    help="默认 src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/<world>_world/meshes/<world>.stl")
-    ap.add_argument("--map", default=None, help="默认 src/bringup/rm_nav_bringup/map/<world>.yaml")
+                    help="默认 src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/<world>_world/meshes/<world>.stl")
+    ap.add_argument("--map", default=None, help="默认 src/rm_bringup/rm_nav_bringup/map/<world>.yaml")
     ap.add_argument("--traj", default=None, help="nav_clearance_probe.py 的 samples.jsonl")
     ap.add_argument("--cell", type=float, default=0.05, help="高度图栅格（默认=图分辨率）")
     ap.add_argument("--stl-scale", type=float, default=0.001)
@@ -117,9 +117,9 @@ def main():
     ap.add_argument("--out", default=None, help="把高度图存成 .npy（可选）")
     a = ap.parse_args()
 
-    stl = a.stl or ("src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/%s_world/meshes/%s.stl"
+    stl = a.stl or ("src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/%s_world/meshes/%s.stl"
                     % (a.world, a.world))
-    map_yaml = a.map or ("src/bringup/rm_nav_bringup/map/%s.yaml" % a.world)
+    map_yaml = a.map or ("src/rm_bringup/rm_nav_bringup/map/%s.yaml" % a.world)
     sx, sy = [float(v) for v in a.spawn.split(",")]
 
     V = read_stl(stl)

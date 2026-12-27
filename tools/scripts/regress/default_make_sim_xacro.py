@@ -60,8 +60,8 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import robot11_weld_chassis as _weld          # noqa: E402  复用同一套 FK / AABB / 惯量合成代码
 
-DEFAULT_IN = os.path.join(REPO, 'src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro')
-DEFAULT_OUT = os.path.join(REPO, 'src/bringup/rm_nav_bringup/urdf/sentry_robot_sim_rigid.xacro')
+DEFAULT_IN = os.path.join(REPO, 'src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro')
+DEFAULT_OUT = os.path.join(REPO, 'src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_sim_rigid.xacro')
 
 WHEEL_JOINTS = ('base_to_wheel1', 'base_to_wheel2', 'base_to_wheel3', 'base_to_wheel4')
 WHEEL_LINKS = ('wheel_1', 'wheel_2', 'wheel_3', 'wheel_4')

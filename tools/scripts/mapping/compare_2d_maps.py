@@ -8,7 +8,7 @@
 
 用法：
     python3 tools/scripts/mapping/compare_2d_maps.py \
-      --a src/bringup/rm_nav_bringup/map/RMUC2026_spl --b src/bringup/rm_nav_bringup/map/RMUC2026_cloud \
+      --a src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl --b src/rm_bringup/rm_nav_bringup/map/RMUC2026_cloud \
       --label-a "scan-accumulated" --label-b "cloud-projected" \
       --box ramp -7.9 -8.4 -3.6 -3.6 --box corridor -9.2 -8.4 -3.6 -7.2 \
       --png .tmp_cache/2d_ab/compare.png --json .tmp_cache/2d_ab/compare.json

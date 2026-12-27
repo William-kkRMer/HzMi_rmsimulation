@@ -5,7 +5,7 @@
 `plugins` 列表 + 每个图层的 `enabled` 到底是什么**，以及"scan/cloud/both 是否与改造前一致"。
 
 做法（不是再抄一份表 —— 抄表迟早会和代码分叉）：
-  1. **直接 import** `src/nav/rm_navigation/rm_navigation/launch/navigation_launch.py`，拿到
+  1. **直接 import** `src/rm_nav/rm_navigation/rm_navigation/launch/navigation_launch.py`，拿到
      唯一的真值表 `LOCAL_OBSTACLE_LAYER_TABLE` / `GLOBAL_OBSTACLE_LAYER_TABLE` 与
      `build_param_substitutions()`；
   2. 对每个槽位值，用**真的 `nav2_common.launch.RewrittenYaml`**（跟 launch 里同一份代码）

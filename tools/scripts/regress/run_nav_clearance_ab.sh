@@ -52,7 +52,7 @@ WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 TAG=""; DOMAIN=151; PORT=11821; GOAL="-12.64 -0.31"; LOC="gicp"; NAV="mppi"; PLANNER="smac2d"
 LIO="small_point_lio"; WORLD="RMUC2026"; MAXDRIVE=90; POST=20; SETTLE=10; READY=300
 EXTRA=""; OUT_ROOT="$WS/.tmp_clear/out"; KVS=()
-PARAMS_DIR="$WS/src/nav/rm_navigation/rm_navigation/params"
+PARAMS_DIR="$WS/src/rm_nav/rm_navigation/rm_navigation/params"
 
 while [ $# -gt 0 ]; do
   case "$1" in

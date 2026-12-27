@@ -16,7 +16,7 @@ set -uo pipefail
 
 # ---------- 与仓库配置对齐（改这里就要同步改 MID360_config.json）----------
 WS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-LIVOX_CFG="$WS_DIR/src/driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json"
+LIVOX_CFG="$WS_DIR/src/rm_driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json"
 HOST_IP="192.168.1.50"        # MID360_config.json 的 host_net_info.*_ip
 LIDAR_IP="192.168.1.178"      # MID360_config.json 的 lidar_configs[0].ip（实测值 2026-10-08：雷达 MAC 0c:9a:e6:03:fc:67）
 NETMASK_PREFIX=24
@@ -234,7 +234,7 @@ fi
 if [[ "$MODE" == "full" ]]; then
   c_head "7. 启动 RViz（Fixed Frame=livox_frame, Topic=/livox/lidar）"
   RVCFG="$(ros2 pkg prefix livox_ros_driver2)/share/livox_ros_driver2/config/display_point_cloud.rviz"
-  [[ -f "$RVCFG" ]] || RVCFG="$WS_DIR/src/driver/rm_driver/livox_ros_driver2/src/config/display_point_cloud.rviz"
+  [[ -f "$RVCFG" ]] || RVCFG="$WS_DIR/src/rm_driver/rm_driver/livox_ros_driver2/src/config/display_point_cloud.rviz"
   if [[ -f "$RVCFG" ]]; then
     rviz2 -d "$RVCFG" >/dev/null 2>&1 &
     c_ok "  RViz 已启动 (pid $!)，配置: $RVCFG"

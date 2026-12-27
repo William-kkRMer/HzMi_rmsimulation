@@ -4,8 +4,8 @@
 
 三处必须逐键相同（任何一处改了另两处没改 ⇒ 实时代价图与先验图口径不一致，正是缺陷 ③）：
 
-  ① src/bringup/rm_nav_bringup/config/traversability_criteria.yaml        ← **真源**（launch 喂给两个节点）
-  ② src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/
+  ① src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml        ← **真源**（launch 喂给两个节点）
+  ② src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/
      low_terrain_classifier.hpp 的 `struct Criteria` 字面默认值（没拿到参数文件时的兜底）
   ③ tools/scripts/mapping/pcd_to_nav2_map.py 的 CRITERIA_FALLBACK（找不到 YAML 时的兜底）
 

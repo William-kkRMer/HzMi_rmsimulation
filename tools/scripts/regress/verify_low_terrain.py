@@ -5,7 +5,7 @@
 回答「低矮地形（坡脚/台阶/坡道）在先验图里到底有没有被表示出来」以及
 「原来那个会撞的目标点，现在规划出来的路还穿不穿过它」。
 
-口径（**与实时链路同一套阈值**，见 src/bringup/rm_nav_bringup/config/traversability_criteria.yaml）：
+口径（**与实时链路同一套阈值**，见 src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml）：
   · 真值 = `RMUC2026.stl` → 每 0.05 m 格"最高可站立面"高度（field_mesh_vs_map.height_grid）
   · "台阶/边沿格" = 该格高度 − 周围 3×3 格最低高度 > --edge-threshold（默认 0.12 m）
   · "可行驶斜面格" = 真值高度 ∈ [0.02, 0.15) 且局部坡度 ≤ 22°（本车能爬 23°）
@@ -15,7 +15,7 @@
 
     # ① 旧先验图（用户现在那份）
     python3 tools/scripts/regress/verify_low_terrain.py \
-        --map src/bringup/rm_nav_bringup/map/RMUC2026.yaml --label old \
+        --map src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml --label old \
         --json .tmp_lowterrain/verify_old.json --png .tmp_lowterrain/verify_old.png
 
     # ② 重跑建图 + pcd_to_nav2_map 出来的新图（不覆盖用户资产）

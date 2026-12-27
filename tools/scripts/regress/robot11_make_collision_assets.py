@@ -19,8 +19,8 @@
 
 用法：
   python3 tools/scripts/regress/robot11_make_collision_assets.py \
-      --meshes src/simulation/rm_sim/robot_models/robot11_description/meshes \
-      --outdir src/simulation/rm_sim/robot_models/robot11_description/meshes/generated \
+      --meshes src/rm_simulation/rm_sim/robot_models/robot11_description/meshes \
+      --outdir src/rm_simulation/rm_sim/robot_models/robot11_description/meshes/generated \
       --manifest .tmp_robot11/derived/collision_assets.json
 """
 
@@ -235,9 +235,9 @@ LINK_TARGET_FACES = {   # 抽稀目标（写死并说明：碰撞只需要"形�
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--meshes', default='src/simulation/rm_sim/robot_models/robot11_description/meshes')
-    ap.add_argument('--outdir', default='src/simulation/rm_sim/robot_models/robot11_description/meshes/generated')
-    ap.add_argument('--manifest', default='src/simulation/rm_sim/robot_models/robot11_description/inventory/collision_assets.json')
+    ap.add_argument('--meshes', default='src/rm_simulation/rm_sim/robot_models/robot11_description/meshes')
+    ap.add_argument('--outdir', default='src/rm_simulation/rm_sim/robot_models/robot11_description/meshes/generated')
+    ap.add_argument('--manifest', default='src/rm_simulation/rm_sim/robot_models/robot11_description/inventory/collision_assets.json')
     ap.add_argument('--band', type=float, default=0.005)
     ap.add_argument('--n-boxes', type=int, default=4)
     a = ap.parse_args()

@@ -7,7 +7,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 while [ ! -d "$REPO/.git" ] && [ "$REPO" != "/" ]; do REPO="$(dirname "$REPO")"; done
 
 set -euo pipefail
-F=$REPO/src/bringup/rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml
+F=$REPO/src/rm_bringup/rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml
 case "${1:?variant}" in
   v1)   # 现状：外接 0.3565 + inflation 0.70/0.75
     cp "$REPO/.tmp_tiltmount/costmap_override.v1.bak" "$F";;

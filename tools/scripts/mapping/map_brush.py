@@ -6,7 +6,7 @@
 本工具打开一个窗口，**鼠标拖动就能涂黑/擦白/涂灰**，支持**撤销**、**保存（自动备份）**。
 
 快速上手：
-    python3 tools/scripts/mapping/map_brush.py src/bringup/rm_nav_bringup/map/RMUC2027_v2.pgm
+    python3 tools/scripts/mapping/map_brush.py src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.pgm
 
     左键拖动  = 用当前画笔涂（默认：黑 = 障碍）
     右键拖动  = **总是擦成白**（自由）—— 临时擦错最常用

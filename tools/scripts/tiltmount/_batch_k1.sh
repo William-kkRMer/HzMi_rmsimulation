@@ -17,8 +17,8 @@ while [ ! -d "$REPO/.git" ] && [ "$REPO" != "/" ]; do REPO="$(dirname "$REPO")";
 
 set +u
 cd "$REPO"
-NG=src/bringup/rm_nav_bringup/config/traversability_near_ground_robot11.yaml
-CM=src/bringup/rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml
+NG=src/rm_bringup/rm_nav_bringup/config/traversability_near_ground_robot11.yaml
+CM=src/rm_bringup/rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml
 cp "$NG" .tmp_tiltmount/ng.keep; cp "$CM" .tmp_tiltmount/cm.keep
 sha256sum "$NG" "$CM" > .tmp_tiltmount/batch_k1.inputs.sha256
 restore() {

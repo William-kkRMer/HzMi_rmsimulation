@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pcd_quality.py —— 3D 建图质量体检（不看图也能判断"糊没糊"）。
 
-对一张累积点云（默认 src/bringup/rm_nav_bringup/PCD/RMUC2027.pcd）量四个硬指标：
+对一张累积点云（默认 src/rm_bringup/rm_nav_bringup/PCD/RMUC2027.pcd）量四个硬指标：
   ① 地面厚度：每个 0.5 m 格内"地面带"（z<0.15）的 p5~p95 跨度 —— 好图 ≈0.02~0.05 m；
   ② 地面起伏：每格"最密 5 cm 层"的高度，全场的 p5~p95 —— 好图 ≈ 场地的真实倾斜量；
   ③ 双层比例：同一格内出现**两个相距 >0.10 m** 的 5 cm 峰（重影/漂移的典型指纹）；
@@ -37,7 +37,7 @@ def load_pcd(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('pcd', nargs='?', default='src/bringup/rm_nav_bringup/PCD/RMUC2027.pcd')
+    ap.add_argument('pcd', nargs='?', default='src/rm_bringup/rm_nav_bringup/PCD/RMUC2027.pcd')
     ap.add_argument('--cell', type=float, default=0.5)
     ap.add_argument('--zmax', type=float, default=0.15)
     a = ap.parse_args()

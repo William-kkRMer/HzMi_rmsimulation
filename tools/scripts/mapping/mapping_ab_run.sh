@@ -42,8 +42,8 @@ TAG=""; OUT_DIR=""; ROUTE=""; SAVE_2D=""; WORLD="RMUC2026"; LIO="small_point_lio
 DOMAIN=97; PORT=11507; SPEED=0.20; TIMEOUT=300; WARMUP=15; POSE_SOURCE=lio
 P2L_TF=""; SLAM_TT=""; SLAM_MTI=""; SLAM_SQS=""; TIMING_PROBE=0
 JUMP_T="0.20"; JUMP_R="8.0"; EXTRA_DRIVER=""
-P2L_CFG="$WS/src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml"
-SLAM_CFG="$WS/src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml"
+P2L_CFG="$WS/src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml"
+SLAM_CFG="$WS/src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml"
 
 while [ $# -gt 0 ]; do
   case "$1" in

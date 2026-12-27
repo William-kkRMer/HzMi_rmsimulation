@@ -98,7 +98,7 @@
 
 ## 三、地图资产与坐标系（含"幽灵墙"完整证据链）
 
-| **★ 墙"运行久了就没了"：上游 2D 概率栅格没有任何"已占据格子免清"机制，`insert_free_space` 又是全有/全无** | 逐行源码：`insert_free_space=true` 时对每条 return 都 `RayToPixelMask(origin→hit)` 并把 miss 表写满沿途每个格子；`false` 时在 miss 循环前直接 `return`。没有中间档、没有"别擦已占据格子"的开关。参数只能拉长时间常数（离线长时程：最好的 weak-clear 配置 +2 帧 94% → **+100 帧 46%**；`insert_free_space=false` 才 100% 但自由格=0） | **2026-09 十三次修正**：工作区内 fork 核心 `src/localization/rm_localization/cartographer/`（`third_party/` 保持原样），插入器新增 `min_probability_to_clear`（P≥阈值免清，0=上游行为）。离线同轨迹预测 `0.68/0.49/3000/0.80`：**留存 +2/+20/+100 帧 100%/99.9%/100%、闪烁 0、自由格 5037、占据 4794**。副作用见 `PATCH_README.md` 。**2026-09-23 现场确认：用户反馈"这个地图是可以的"（墙不再随时间化掉）** |
+| **★ 墙"运行久了就没了"：上游 2D 概率栅格没有任何"已占据格子免清"机制，`insert_free_space` 又是全有/全无** | 逐行源码：`insert_free_space=true` 时对每条 return 都 `RayToPixelMask(origin→hit)` 并把 miss 表写满沿途每个格子；`false` 时在 miss 循环前直接 `return`。没有中间档、没有"别擦已占据格子"的开关。参数只能拉长时间常数（离线长时程：最好的 weak-clear 配置 +2 帧 94% → **+100 帧 46%**；`insert_free_space=false` 才 100% 但自由格=0） | **2026-09 十三次修正**：工作区内 fork 核心 `src/rm_localization/rm_localization/cartographer/`（`third_party/` 保持原样），插入器新增 `min_probability_to_clear`（P≥阈值免清，0=上游行为）。离线同轨迹预测 `0.68/0.49/3000/0.80`：**留存 +2/+20/+100 帧 100%/99.9%/100%、闪烁 0、自由格 5037、占据 4794**。副作用见 `PATCH_README.md` 。**2026-09-23 现场确认：用户反馈"这个地图是可以的"（墙不再随时间化掉）** |
 | **nav2 陷阱：`static_layer` 的 `lethal_cost_threshold` 默认 100 + `trinary_costmap: true`，而 cartographer 的 `/map` 上限只有 75 ⇒ 每一面墙都被判成 FREE_SPACE** | `msg_conversion.cpp::CreateOccupancyGridMsg` 的 `value = round((1-color/255)*100)`，`color` 经暗红底预乘合成后上限对应 P=0.9 ⇒ 出图最大 **75**；nav2 `static_layer` 用 `map >= lethal_cost_threshold` 判致命 | 用 cartographer 的图喂 costmap 时设 **`lethal_cost_threshold: 60`**（社区 issue #628 用的就是 60）。本仓库 `nav2_params*.yaml` 尚未设置，属待办 |
 
 ### 3.0 两个都叫 `odom` 的坐标系并不一致（**建图图/导航图对齐的坑**）
@@ -139,7 +139,7 @@
 
 ### 3.3 "一开始就有完整地图"是正常的
 
-nav 模式的地图来自 `map_server` 加载的**磁盘既有 pgm**（`src/bringup/rm_nav_bringup/map/<world>.pgm`），不是实时扫描。实时建图要 `mode:=mapping`。
+nav 模式的地图来自 `map_server` 加载的**磁盘既有 pgm**（`src/rm_bringup/rm_nav_bringup/map/<world>.pgm`），不是实时扫描。实时建图要 `mode:=mapping`。
 
 ---
 
@@ -267,7 +267,7 @@ RViz 给目标 `(-1.00, 2.00)`（AMCL 重定位）→ BT 立刻 `Goal succeeded`
 | 优先级 | 事项 | 说明 |
 |---|---|---|
 | ★★★ | **定位 `/scan` 丢帧环节** | 实测 `/scan` 只有 **0.55~3.03 Hz**（`/odom` 10 Hz、IMU 100 Hz），这是"转起来跟不住"的前置条件（10 Hz/100ms 帧内转 60°/s 就是 6°，1 Hz 就是几十度，任何 2D SLAM 都无解）。3 万采样保持不动的前提下逐段测 `/livox/lidar/pointcloud` → `/segmentation/obstacle` → `/scan` 的 hz，判断丢在 `linefit`（`n_threads 4`/`n_segments 360`）还是 `p2l`；再决定是加线程/QoS 深队列还是调 `angle_increment` |
-| ★★★ | **落盘本次建图（patched 核心已生效）** | 顺序：① `tools/scripts/mapping/save_grid_map.sh`（= `map_saver_cli -f src/bringup/rm_nav_bringup/map/RMUL2026`，存 `.pgm/.yaml`）；② `/finish_trajectory` + `/write_state` 存 `.pbstream`（runbook §5，绝对路径）；③ `tools/scripts/mapping/save_pcd.sh` 存 `PCD/RMUL2026.pcd`（需 LIO 在跑）。**⚠️ 坐标系**：cartographer 的 `map` 系是**出生点相对系**，与现有 `map/RMUL2026.pgm`（世界系，`origin:[2.68,0.228]`）差 ≈`(4.3,3.35)`⇒ 覆盖前先另存一份比对，并把 `amcl_init_x/y` 改成 `0.0` |
+| ★★★ | **落盘本次建图（patched 核心已生效）** | 顺序：① `tools/scripts/mapping/save_grid_map.sh`（= `map_saver_cli -f src/rm_bringup/rm_nav_bringup/map/RMUL2026`，存 `.pgm/.yaml`）；② `/finish_trajectory` + `/write_state` 存 `.pbstream`（runbook §5，绝对路径）；③ `tools/scripts/mapping/save_pcd.sh` 存 `PCD/RMUL2026.pcd`（需 LIO 在跑）。**⚠️ 坐标系**：cartographer 的 `map` 系是**出生点相对系**，与现有 `map/RMUL2026.pgm`（世界系，`origin:[2.68,0.228]`）差 ≈`(4.3,3.35)`⇒ 覆盖前先另存一份比对，并把 `amcl_init_x/y` 改成 `0.0` |
 | ★★★ | **重建 RMUL2026 地图** | `mode:=mapping` + 遥控 + 落盘三件套（`.pgm/.yaml`、`.posegraph`、`PCD/RMUL2026.pcd`）；落盘前备份旧图。建完跑 `check_map_reachable.py --start 0 0`，并把 RMUL2026 的 `amcl_init_x/y` 改为 `0.0`（新图为出生点系）、同步 §0.5 表格 |
 | ★★★ | **场景三 nav+ICP @ RMUL 重跑** | 等 30~60 s；按 `/livox/lidar→/livox/imu→/imu/data→/odom` 逐段定位；必要时 `lio:=pointlio` 做 A/B |
 | ★★ | 场景 4/5/6/7 未测 | slam_toolbox 纯定位、cartographer 建图/纯定位、`nav:=dwb|teb` |
@@ -276,7 +276,7 @@ RViz 给目标 `(-1.00, 2.00)`（AMCL 重定位）→ BT 立刻 `Goal succeeded`
 | ★★ | **`local_obstacle` A/B + 降级验证** | 同一场景跑 `scan` / `cloud` / `both`：① 贴墙 0.3 m 时 local 是否看到（`scan` 应看不到）；② `pkill -f pointcloud_to_laserscan` 后是否 WARN + 1 s 内停车（runbook §7.3）；③ CPU 增量 |
 | ★ | 工具增强 | `pcd_to_grid_map.py` 加 SOR + 小团块过滤 + 形态学细化 + 用 `/path` 做射线清除（把"洪泛 free"升级为"射线 free"） |
 | ★ | 退化测试槽位 | 写 `cmd_vel` 延迟/丢包注入节点；摩擦/打滑与点云离群点注入 |
-| ★ | 未来 2.5D / 3D 槽位 | 高程/坡度/净空图生产（`src/perception/rm_perception/rm_elevation_map/`）+ costmap 图层插件（`src/nav/rm_navigation/rm_costmap_layers/`）；云台瞄准（2–3 DOF）规划 |
+| ★ | 未来 2.5D / 3D 槽位 | 高程/坡度/净空图生产（`src/rm_perception/rm_perception/rm_elevation_map/`）+ costmap 图层插件（`src/rm_nav/rm_navigation/rm_costmap_layers/`）；云台瞄准（2–3 DOF）规划 |
 
 ---
 
@@ -548,7 +548,7 @@ GICP 判据**不是**起因：撞之前它**采纳率 100%**（`~/converged` 恒
 
 ### 2.2 (d) 地图：**成立，而且是"致命那一击"的真正原因（大声说）**
 
-**做法**：把仿真场地网格 `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl`
+**做法**：把仿真场地网格 `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl`
 （45 900 三角形、毫米单位）按 world 文件头注的 `<scale>0.001</scale>` + z 抬升 1.6413436 m 还原成米，
 用重心坐标栅格化成"每 5 cm 格的最高**可站立面**高度"，再与静态图占用、`/scan`、真值轨迹逐点对齐
 （`tools/scripts/regress/field_mesh_vs_map.py`，§6 ⑤）。
@@ -566,7 +566,7 @@ GICP 判据**不是**起因：撞之前它**采纳率 100%**（`~/converged` 恒
 | 另一个独立佐证（`v_nosmooth`）：地图乐观度 `map_opt = 图余量 − /scan 最小距离` | p50 −0.05 m，但 **p05 −0.61 m / min −1.08 m** ⇒ 有 5% 的样本里**雷达看见了比"图上最近的墙"还近 0.6 m 以上的东西**（图上看不见的几何；未逐点归因） |
 
 **机制（与配置参数逐条对上）**：2D 图 = 3D 点云 → **去地面** → `pointcloud_to_laserscan` 切高度带。
-去地面用的是 `linefit`，参数（`src/perception/rm_perception/linefit_ground_segementation_ros2/.../segmentation_sim.yaml`）：
+去地面用的是 `linefit`，参数（`src/rm_perception/rm_perception/linefit_ground_segementation_ros2/.../segmentation_sim.yaml`）：
 
 ```
 max_slope: 0.4        # 地面线允许的坡度（±22°）
@@ -592,7 +592,7 @@ sensor_height: 0.226   # 与实车雷达高度一致
 
 ### 2.3 (b) 足迹/半径：**不成立**
 
-URDF（`src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`）实测几何：
+URDF（`src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`）实测几何：
 `base_link` 碰撞盒 `0.2×0.3×0.1` 且绕 z 转 90° ⇒ 车体 **0.30(x)×0.20(y)**；
 四个轮 `r=0.06 / w=0.05` 在 `(±0.10, ±0.13)` ⇒ 外沿 **x ±0.16 / y ±0.155**
 ⇒ **外接圆 0.223 m、内切 0.155 m**。配置 `robot_radius: 0.22`（全局与局部都是）**正好等于外接圆**，
@@ -709,7 +709,7 @@ bash tools/scripts/localization/run_nav_smoke_regress.sh --tag regress_navfix --
 
 ### 4.1 已应用：规划器平滑器不再把路径拉回内切带
 
-文件：`src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_planner_smac2d.yaml`
+文件：`src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_planner_smac2d.yaml`
 
 | 键 | 前值 | 后值 | 依据 |
 |---|---|---|---|
@@ -842,7 +842,7 @@ recovery 数/TF 陈旧度）、`summary.json`、`plans.jsonl`、`gate.txt`（GIC
 
 | # | 改什么 | 文件/键 | 前后实测 |
 |---|---|---|---|
-| ③ | **实时链路加"坡度/台阶"判据**（原来只有离线 `pcd_to_nav2_map.py` 有） | 新包 `src/perception/rm_perception/rm_ground_traversability/`（header-only）+ 两个地面分割节点各接一次；阈值真源 `src/bringup/rm_nav_bringup/config/traversability_criteria.yaml` | 撞击点 `map(−3.6,3.1)±0.6 m` 内：判据点 **0 → 3（p50）/ 18（max）** 个，最近判据点到真值台阶格 **0.10 m**；平地假障碍 **Δ≤0.02 pp**；可行驶倒角 15–22° **+0.2~0.5 pp**；35–60° 陡面 patchwork **66.8% → 84.4%** |
+| ③ | **实时链路加"坡度/台阶"判据**（原来只有离线 `pcd_to_nav2_map.py` 有） | 新包 `src/rm_perception/rm_perception/rm_ground_traversability/`（header-only）+ 两个地面分割节点各接一次；阈值真源 `src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml` | 撞击点 `map(−3.6,3.1)±0.6 m` 内：判据点 **0 → 3（p50）/ 18（max）** 个，最近判据点到真值台阶格 **0.10 m**；平地假障碍 **Δ≤0.02 pp**；可行驶倒角 15–22° **+0.2~0.5 pp**；35–60° 陡面 patchwork **66.8% → 84.4%** |
 | ② | `p2l` 高度带上界 | `pointcloud_to_laserscan/config/laserscan_params.yaml: max_height 0.1 → 1.0`（离地 0.326 → **1.226 m**） | 同一批帧：0.40–1.00 m 与 ≥1.00 m 两档方位覆盖 **0% → 100% / 98.5%**；`/scan` 有限束数 linefit **856.8 → 934.7（+9.1%）**、patchwork **1113.8 → 1163.5（+4.5%）**；老回波**一根不动**（距离差 p50 = 0.000 m）、**丢掉 0 束** |
 | ① | `ground` **槽位默认** | **没改**（仍 `linefit`） | 判据接上之后两者互有胜负（linefit 陡面 92.9% vs patchwork 84.4%、0.10–0.20 m 覆盖 99.9% vs 92.3%；patchwork 平地假障碍 4.3% vs 12.0%、CPU 0.41 vs 1.2 ms）+ patchwork 在出生点留 26~27 个假障碍点（linefit 1 个）⇒ 证据不支持换默认，逐条见 §10.5 |
 
@@ -1194,7 +1194,7 @@ NORMAL ──触发──► SUSPECT(计数) ──满足──► ESCAPE ──
 
 | 问题 | 答案 |
 |---|---|
-| 机制落在哪 | `rm_ground_traversability`（header-only）扩展 + 两个地面分割节点各接一次；**单一真源**仍是 `src/bringup/rm_nav_bringup/config/traversability_criteria.yaml` |
+| 机制落在哪 | `rm_ground_traversability`（header-only）扩展 + 两个地面分割节点各接一次；**单一真源**仍是 `src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml` |
 | nav2 有原生机制吗 | **有**：`nav2_controller` 1.1.20 声明 `speed_limit_topic`（默认 `speed_limit`）并把 `SpeedLimit` 转给控制器插件的 `setSpeedLimit()`；MPPI 的实现在 `optimizer.cpp`：按比例**缩放 `vx_max/vx_min/vy/wz` 四个约束**（`0.0` = `NO_SPEED_LIMIT` ⇒ 恢复基准）。⇒ 用它，**没有自己写 governor、没有新节点** |
 | 第一击消除了吗 | **没有，是压低**：`OFF` 首次撞击簇峰值 110.8 m/s² → `ON` 50.8 m/s²（−54%）。目标（≲30 m/s²）**在整栈实测里还没达到**，原因与下一步见 §5/§7 |
 | 会不会把车"限停" | 不会：速度地板 `speed_limit_floor_mps: 0.45`（**不许配 0**，校验脚本会拦）；实测 ON 全程 `\|v\|` 的 p50 = 0.71 m/s、`max` = 1.87 m/s、仍然到点 |
@@ -1325,7 +1325,7 @@ world:=RMUC2026 spin_speed:=0.0`，目标 `(-12.64,-0.31)`，先验图 = 用户�
 # A/B 基线（限速关）——--kv 只临时改 install 里那份真源，跑完自动还原并 diff 核对
 bash tools/scripts/regress/run_nav_clearance_ab.sh --tag ssl_off --domain 181 --port 11881 \
   --goal -12.64 -0.31 --extra "spin_speed:=0.0" --max-drive-sec 90 --post-goal-sec 20 \
-  --kv "$PWD/src/bringup/rm_nav_bringup/config/traversability_criteria.yaml:speed_limit_enable=false"
+  --kv "$PWD/src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml:speed_limit_enable=false"
 # A/B 限速开
 bash tools/scripts/regress/run_nav_clearance_ab.sh --tag ssl_on3 --domain 184 --port 11884 \
   --goal -12.64 -0.31 --extra "spin_speed:=0.0" --max-drive-sec 90 --post-goal-sec 20
@@ -1376,18 +1376,18 @@ bash tools/scripts/localization/run_nav_smoke_regress.sh --tag ssl_reg_on --doma
      --localization gicp --nav mppi --planner smac2d --goal -1.0 2.0
 # OFF 对照：临时把真源里的 speed_limit_enable 改成 false（跑完**必须**还原并核对）
 sed -i 's/^\(\s*\)speed_limit_enable: true/\1speed_limit_enable: false/' \
-     src/bringup/rm_nav_bringup/config/traversability_criteria.yaml
+     src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml
 bash tools/scripts/localization/run_nav_smoke_regress.sh --tag ssl_reg_off2 --domain 189 --port 11889 \
      --localization gicp --nav mppi --planner smac2d --goal -1.0 2.0
 sed -i 's/^\(\s*\)speed_limit_enable: false/\1speed_limit_enable: true/' \
-     src/bringup/rm_nav_bringup/config/traversability_criteria.yaml
+     src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml
 ```
 
 ---
 
 ## 4. 参数、文件、回退
 
-**单一真源**：`src/bringup/rm_nav_bringup/config/traversability_criteria.yaml` 的 `speed_limit_*` 一组键
+**单一真源**：`src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml` 的 `speed_limit_*` 一组键
 （两个地面分割节点当 ROS 参数文件读；离线出图脚本**不读**这些键）。校验：
 
 ```bash
@@ -1425,12 +1425,12 @@ python3 tools/scripts/regress/check_traversability_criteria.py  # 判据那一�
 **改动文件一览**
 
 ```
-src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/low_terrain_classifier.hpp   (+走廊剖面/连续量)
-src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/slope_speed_limit.hpp       (新：速度表+限速器)
-src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/traversability_ros.hpp      (ROS 接线：发 SpeedLimit)
-src/perception/rm_perception/rm_ground_traversability/bench/slope_speed_offline.cpp                                (新：离线合成扫掠，无需 Gazebo)
-src/perception/rm_perception/{linefit_ground_segmentation_ros,patchwork_ground_segmentation}/…                     (每帧调用 + nav2_msgs/nav_msgs 依赖)
-src/bringup/rm_nav_bringup/config/traversability_criteria.yaml                                                  (**真源**：新增 speed_limit_* 键)
+src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/low_terrain_classifier.hpp   (+走廊剖面/连续量)
+src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/slope_speed_limit.hpp       (新：速度表+限速器)
+src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/traversability_ros.hpp      (ROS 接线：发 SpeedLimit)
+src/rm_perception/rm_perception/rm_ground_traversability/bench/slope_speed_offline.cpp                                (新：离线合成扫掠，无需 Gazebo)
+src/rm_perception/rm_perception/{linefit_ground_segmentation_ros,patchwork_ground_segmentation}/…                     (每帧调用 + nav2_msgs/nav_msgs 依赖)
+src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml                                                  (**真源**：新增 speed_limit_* 键)
 tools/scripts/regress/check_slope_speed_table.py                                                        (新：真源/物理/与 nav2 对账)
 tools/scripts/regress/analyze_slope_speed_ab.py                                                         (新：A/B 指标提取)
 docs/slope_speed_limiting.md（本文）、docs/traversability_plan.md §9                                     (文档)
@@ -1465,9 +1465,9 @@ docs/slope_speed_limiting.md（本文）、docs/traversability_plan.md §9      
 
 ```bash
 # ① 离线（不需要 ROS/Gazebo）：调速度表/死区时看趋势 + 两条硬性质验收
-g++ -O2 -std=c++17 -I src/perception/rm_perception/rm_ground_traversability/include \
+g++ -O2 -std=c++17 -I src/rm_perception/rm_perception/rm_ground_traversability/include \
     -I /usr/include/pcl-1.12 -I /usr/include/eigen3 \
-    src/perception/rm_perception/rm_ground_traversability/bench/slope_speed_offline.cpp -o /tmp/ssl_bench
+    src/rm_perception/rm_perception/rm_ground_traversability/bench/slope_speed_offline.cpp -o /tmp/ssl_bench
 /tmp/ssl_bench          # 期望：平地"平地误限=否"；坡脚/台阶过特征上限 0.5~0.7 m/s
 /tmp/ssl_bench -v       # 逐帧曲线
 
@@ -1552,7 +1552,7 @@ bash tools/scripts/localization/run_nav_smoke_regress.sh --tag ssl_regress --dom
 局部 costmap 的三个障碍层**全部**写进 `plugins`，槽位只切每层的 `enabled`：
 
 ```yaml
-# src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml（local_costmap 段）
+# src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml（local_costmap 段）
 plugins: ["obstacle_layer", "obstacle_cloud_layer", "stvl_layer", "inflation_layer"]
 ```
 
@@ -1561,7 +1561,7 @@ plugins: ["obstacle_layer", "obstacle_cloud_layer", "stvl_layer", "inflation_lay
 （`rewritten_yaml.py:110-122`），且 `convert()` 只会把字符串转 bool/数字（`:175-190`）——
 一个字符串值到不了节点（`plugins` 需要 `string[]`，类型不符会直接抛错）。
 
-**唯一真值表**放在 `src/nav/rm_navigation/rm_navigation/launch/navigation_launch.py` 的
+**唯一真值表**放在 `src/rm_nav/rm_navigation/rm_navigation/launch/navigation_launch.py` 的
 `LOCAL_OBSTACLE_LAYER_TABLE` / `GLOBAL_OBSTACLE_LAYER_TABLE`，launch 由它**生成**
 `RewrittenYaml` 的 `enabled` 重写表达式（`build_param_substitutions()`）。
 
@@ -1914,7 +1914,7 @@ python3 tools/scripts/regress/local_obstacle_truth_table.py --markdown
 | C | **净空高度（限高）** | 这一格**头顶**还有多少空间？够不够本车过？ | 没有 | **空缺** |
 
 图例：A 现有的是"离线一次性判据"，B/C **完全空缺**（`docs/algorithm_matrix.md` §一.1 的 2.5D 空缺行：
-"待建 `src/perception/rm_perception/rm_elevation_map/` + `src/nav/rm_navigation/rm_costmap_layers/`"）。
+"待建 `src/rm_perception/rm_perception/rm_elevation_map/` + `src/rm_nav/rm_navigation/rm_costmap_layers/`"）。
 
 ### 1.2 一张 2D OccupancyGrid **能**与**不能**表示什么
 
@@ -2053,7 +2053,7 @@ apt-cache search ros-humble-elevation          # → 无输出（Humble 没有 e
 | 积木 | 位置 | 对三层的作用 |
 |---|---|---|
 | 地面/障碍二分的**槽位** `<ground>`（`linefit` 默认 \| `patchwork`） | `bringup_sim.launch.py` 的 `ground` 参数；契约见 `docs/ground_segmentation_slots.md` §2 | 给"哪些点是地面"一个**官方来源**；`/segmentation/ground` 就是我们要的"地面点" |
-| **代价图层槽位** `global_obstacle` / `local_obstacle` + `LOCAL_OBSTACLE_LAYER_TABLE` / `GLOBAL_OBSTACLE_LAYER_TABLE` | `src/nav/rm_navigation/rm_navigation/launch/navigation_launch.py:50-62`（真值表）、`:86-106`（`build_param_substitutions` → `RewrittenYaml` 的 `enabled` 开关） | **加"一层数据源"的现成机制**：新层只要有自己的 `enabled` 键与参数段，就能挂进这张表；静态校验脚本 `tools/scripts/regress/local_obstacle_truth_table.py` 会复用同一份逻辑 |
+| **代价图层槽位** `global_obstacle` / `local_obstacle` + `LOCAL_OBSTACLE_LAYER_TABLE` / `GLOBAL_OBSTACLE_LAYER_TABLE` | `src/rm_nav/rm_navigation/rm_navigation/launch/navigation_launch.py:50-62`（真值表）、`:86-106`（`build_param_substitutions` → `RewrittenYaml` 的 `enabled` 开关） | **加"一层数据源"的现成机制**：新层只要有自己的 `enabled` 键与参数段，就能挂进这张表；静态校验脚本 `tools/scripts/regress/local_obstacle_truth_table.py` 会复用同一份逻辑 |
 | **STVL**（3D 体素 → 2D 代价） | apt 第三方；参数 `nav2_params_sim_*.yaml` 的 `stvl_layer`；`min_obstacle_height: 0.0`、`max_obstacle_height: 2.0` | 已经是"2.5D 环节"；**高度带就是它的语义边界** |
 | `obstacle_layer`（吃 `/scan`） | 同上，`max_obstacle_height: 2.0`、`min_obstacle_height: -0.02` | 2D 主障碍源 |
 | `obstacle_cloud_layer`（点云直投，不经 p2l） | 同上，槽位 `local_obstacle:=cloud\|both` | 已经能"绕过 p2l 高度带" |
@@ -2062,7 +2062,7 @@ apt-cache search ros-humble-elevation          # → 无输出（Humble 没有 e
 
 **【事实】真正缺的只有一样：判据本身（把高程/法向/净空变成"代价或触发"的那段代码）。**
 现在仓库里**没有**任何节点/插件在算坡度、落差、净空。`docs/algorithm_matrix.md` 把这两块登记为
-"**（空缺）**…待建 `src/perception/rm_perception/rm_elevation_map/` + `src/nav/rm_navigation/rm_costmap_layers/`"，
+"**（空缺）**…待建 `src/rm_perception/rm_perception/rm_elevation_map/` + `src/rm_nav/rm_navigation/rm_costmap_layers/`"，
 `docs/architecture.md` §3.2.7 也给了同样的落位建议（生产端 `rm_elevation_map`、消费端 `rm_costmap_layers` 的
 `nav2_costmap_2d::Layer` 插件）。**【推断】** 这两个包名是**既有约定**，应当沿用。
 
@@ -2076,7 +2076,7 @@ apt-cache search ros-humble-elevation          # → 无输出（Humble 没有 e
 | **判据** | 两个都要，因为它们回答不同的问题：<br>① **点级法向**（`k=8` PCA）与重力夹角 θ；<br>② **格级梯度** `‖∇z‖` 的 `atan`（对 0.05 m 格要做 3×3 平滑，否则量化噪声把坡度抬到 45°+）。<br>写进层里的应是**连续坡度值（deg）**，不是二值 |
 | **阈值（**这里有个必须先拍板的问题**）** | **【事实】** 场地上真实的斜面：[实测·已有] 23°（`docs/mapping_2d_from_cloud.md` §4.1 的 `23–24°`）、12.8°（同表"浅坡 12.8°"）；`pcd_to_nav2_map.py --slope-limit` 默认 **25°**。<br>**【推断】** ⇒ **25° 这个闸只给 23° 留了 2° 余量**，"可行驶"与"不可行驶"的分界就压在真实特征上。**这不是一个能拍脑袋定的阈值**：它应该由"本车实测能上多少度"决定，而**这个数我们没有**（见 §8 第 4 条 **[待测]**）。<br>**【推断】建议的初始形态**：**三段式**而不是一刀切 —— `θ ≤ 15°` 正常通行；`15° < θ ≤ 25°` **高代价 / 限速**（保留可通行性，让代价梯度自己选平路）；`θ > 25°` 才致命。这样 23° 坡变成"能走但优先绕"而**不是"禁止"** |
 | **输出** | （a）`slope` 层（float，deg）；（b）由它派生的 `cost` 层（0~252 的连续代价）或 `speed_limit` 层；（c）**决策点清单**（坡度 > 阈值的格，给 BT / 日志用） |
-| **怎么进 nav2** | **路线 1（先做，零代码）**：离线把 `slope` 按阈值分档烘进一张 `<world>_slope.pgm` ⇒ 作为**第二个 `static_layer`**（nav2 的 `static_layer` 可以挂多个实例，各给一个 `map_subscribe_transient_local` 话题）；或用 `grid_map_costmap_2d`（apt 包，**现成**的 "GridMap → costmap_2d 格式"接口）<br>**路线 2（后做）**：写 `nav2_costmap_2d::Layer` 插件（落位 `src/nav/rm_navigation/rm_costmap_layers/`），注册进 `local_costmap`/`global_costmap` 的 `plugins` 列表 + `plugin: "rm_costmap_layers::SlopeLayer"`；`enabled` 键按 `navigation_launch.py` 的 `_enabled_expr` 机制挂到 `local_obstacle`/`global_obstacle` 的真值表上（**不改契约**） |
+| **怎么进 nav2** | **路线 1（先做，零代码）**：离线把 `slope` 按阈值分档烘进一张 `<world>_slope.pgm` ⇒ 作为**第二个 `static_layer`**（nav2 的 `static_layer` 可以挂多个实例，各给一个 `map_subscribe_transient_local` 话题）；或用 `grid_map_costmap_2d`（apt 包，**现成**的 "GridMap → costmap_2d 格式"接口）<br>**路线 2（后做）**：写 `nav2_costmap_2d::Layer` 插件（落位 `src/rm_nav/rm_navigation/rm_costmap_layers/`），注册进 `local_costmap`/`global_costmap` 的 `plugins` 列表 + `plugin: "rm_costmap_layers::SlopeLayer"`；`enabled` 键按 `navigation_launch.py` 的 `_enabled_expr` 机制挂到 `local_obstacle`/`global_obstacle` 的真值表上（**不改契约**） |
 | **已知的坑** | **【事实】** `pcd_to_nav2_map.py` §5.4 第 1 条：**不加法向闸、直接用"粗格内 z 的 p05"当局部地面 ⇒ 墙脚那些点的 p05 就是地面 ⇒ `dz≈0` ⇒ 整面墙被判 FREE**（实测 `/scan` 图里 1493 个占用格有 **1418 个**被这样吃掉）。**【推断】** 同一个坑在"坡度层"上会以另一种形式复现：**如果先用墙点估地面、再算坡度，得到的"地面"本身是墙**。⇒ 坡度层的**点级法向闸是必需项**，不是可选优化 |
 
 ---
@@ -2099,7 +2099,7 @@ apt-cache search ros-humble-elevation          # → 无输出（Humble 没有 e
 | 项 | 设计 |
 |---|---|
 | **数据源** | 同一张高程图，但**必须保留"每格的上表面与下表面"两个高度**（或至少"头顶最近表面的高度"）。**【推断】** 这是 2.5D 表示**唯一必须打补丁**的地方：标准 elevation map 一个 (x,y) 只有一个 `elevation` ⇒ 要加一个 `ceiling_height` / `free_height` 层。这正是"2.5D 表达不了多层结构"那句限制的具体形态 |
-| **本车真实尺寸（**【事实】** 从 URDF/xacro 读出来的，不是估的）** | `src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`：<br>· `base_link` 碰撞盒 `box size="0.2 .3 .1"`，`origin xyz="0 0 0.05"` ⇒ z ∈ **[0, 0.10]**（相对 base_link）<br>· 4 个轮子 `cylinder length=0.05 radius=0.06`（`:5-6` 的 `xacro:property`），轮心在 z=0 ⇒ **轮半径 0.06 m**（= base_link 离地高度，`docs/worlds.md` §2.4 实测 `/odom_ground_truth` z = 0.0600）<br>· `imu_link` 碰撞盒 `box size="0.05 0.05 0.05"`，`origin (0.12, 0, 0.125)` ⇒ 顶到 **z = 0.15**<br>· Livox 装在 `base_link + (0.12, 0, 0.175)`（`xacro:arg xyz` 默认 = 实测值）；雷达本体 `box 0.1×0.06×0.06`（`src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro`）⇒ 顶部到 **z ≈ 0.175 + 0.049 = 0.224 m**<br>⇒ **碰撞包络高度 ≈ 0.224 m（四舍五入取 0.23 m 做安全余量）**；横向 **0.2 × 0.3 m**（nav2 用的 `robot_radius: 0.22` 取的是"≈真实车体半径 0.2"的圆，见 `nav2_params_sim_base.yaml` 注释）<br>⚠ **真车不一样**：`sentry_robot_real.xacro` 里 Livox 在 `base_link + (0.0, 0.045, 0.49)` ⇒ **实车雷达面高 0.49 m、整车更高**。["哪个高度该进判据" 见 §8 第 3 条] |
+| **本车真实尺寸（**【事实】** 从 URDF/xacro 读出来的，不是估的）** | `src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`：<br>· `base_link` 碰撞盒 `box size="0.2 .3 .1"`，`origin xyz="0 0 0.05"` ⇒ z ∈ **[0, 0.10]**（相对 base_link）<br>· 4 个轮子 `cylinder length=0.05 radius=0.06`（`:5-6` 的 `xacro:property`），轮心在 z=0 ⇒ **轮半径 0.06 m**（= base_link 离地高度，`docs/worlds.md` §2.4 实测 `/odom_ground_truth` z = 0.0600）<br>· `imu_link` 碰撞盒 `box size="0.05 0.05 0.05"`，`origin (0.12, 0, 0.125)` ⇒ 顶到 **z = 0.15**<br>· Livox 装在 `base_link + (0.12, 0, 0.175)`（`xacro:arg xyz` 默认 = 实测值）；雷达本体 `box 0.1×0.06×0.06`（`src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro`）⇒ 顶部到 **z ≈ 0.175 + 0.049 = 0.224 m**<br>⇒ **碰撞包络高度 ≈ 0.224 m（四舍五入取 0.23 m 做安全余量）**；横向 **0.2 × 0.3 m**（nav2 用的 `robot_radius: 0.22` 取的是"≈真实车体半径 0.2"的圆，见 `nav2_params_sim_base.yaml` 注释）<br>⚠ **真车不一样**：`sentry_robot_real.xacro` 里 Livox 在 `base_link + (0.0, 0.045, 0.49)` ⇒ **实车雷达面高 0.49 m、整车更高**。["哪个高度该进判据" 见 §8 第 3 条] |
 | **判据** | 每格：`free_height = ceiling_z − ground_z`；`可过 ⟺ free_height > robot_height + margin`。<br>**【推断】** 初始建议 `robot_height = 0.23 m`（仿真包络四舍五入）、`margin = 0.10 m` ⇒ **阈值 0.33 m**；**但这个值必须在实车/新场地重新定**（§8 第 3 条） |
 | **为什么 nav2 的 2D 层没有这个概念** | nav2 costmap 是纯 2D 栅格，**z 被压掉了**。现有参数里的 `max_obstacle_height: 2.0` **不是**"限高"：它的语义是"把 2 m 以上的点当噪声丢掉"（`nav2_params_sim_base.yaml` 里 `obstacle_layer` 与 `stvl_layer` 都是 2.0），**不控制机器人能不能从下面钻过去**。<br>**【事实】** `min_obstacle_height: 0.0` 是 2026-09-24 为"保住 0.4 m 矮墙"专门从 0.2 调低的（同文件注释），说明这些高度带是在"**把什么当地面上的障碍**"这一维上做取舍，**与"头顶"无关** |
 | **输出** | `free_height` 层（float）+ 三档：`可过` / `高风险（触发减速或行为）` / `不可过（致命）` |
@@ -2122,8 +2122,8 @@ apt-cache search ros-humble-elevation          # → 无输出（Humble 没有 e
 
 | 钩子 | 位置（本仓证据） | 拓展方式（**设计级，不写代码**） |
 |---|---|---|
-| `bt_navigator.plugin_lib_names` | `src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml:90-121`（31 项，全是 `nav2_*_bt_node`） | **加一行**自己的 `librm_bt_nodes.so`（如 `rm_bt_is_ramp_ahead_condition_bt_node`）；节点用 `BT::ConditionNode` 派生 + `BT_REGISTER_NODES` 注册，库由 `nav2_behavior_tree` 的 `BT::SharedLibrary` 在运行期加载 |
-| BT XML | **本仓现在没有**：两个 params 都没有 `default_bt_xml_filename` ⇒ 用的是**包内默认**（Humble 的 `navigate_to_pose_w_replanning_and_recovery.xml`） | 新增 `src/nav/rm_navigation/rm_navigation/behavior_trees/*.xml`（把默认树复制过来，在 `RecoveryNode`/`Fallback` 里插入自定义条件），参数里给 `default_bt_xml_filename`。**【推断】这一步必须与"新增节点"一起做**——只加节点不改树，节点永不被调用，是典型的**静默失效** |
+| `bt_navigator.plugin_lib_names` | `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml:90-121`（31 项，全是 `nav2_*_bt_node`） | **加一行**自己的 `librm_bt_nodes.so`（如 `rm_bt_is_ramp_ahead_condition_bt_node`）；节点用 `BT::ConditionNode` 派生 + `BT_REGISTER_NODES` 注册，库由 `nav2_behavior_tree` 的 `BT::SharedLibrary` 在运行期加载 |
+| BT XML | **本仓现在没有**：两个 params 都没有 `default_bt_xml_filename` ⇒ 用的是**包内默认**（Humble 的 `navigate_to_pose_w_replanning_and_recovery.xml`） | 新增 `src/rm_nav/rm_navigation/rm_navigation/behavior_trees/*.xml`（把默认树复制过来，在 `RecoveryNode`/`Fallback` 里插入自定义条件），参数里给 `default_bt_xml_filename`。**【推断】这一步必须与"新增节点"一起做**——只加节点不改树，节点永不被调用，是典型的**静默失效** |
 | `behavior_server` | 同文件 `:404-412`：`behavior_plugins: ["spin","backup","drive_on_heading","wait"]`；`costmap_topic` / `footprint_topic` / `max_rotational_vel 3.0` 等 | 加自定义插件（如"低速试探一段" `rm_behaviors/CreepForward`）⇒ 在 BT XML 里作为 recovery/主动动作调用。**【推断】** 这一档**现在不做**（见 §7.3），因为"怎么保证触发是安全的"还没有答案（§8 第 5 条） |
 | 探测器 → BT 的**载体** | **没有**（仓库里没有任何自定义 BT 节点：`grep -rl "BT_REGISTER_NODES" src/` 为空 —— **【推断】** 这是从"params 里 plugin 列表全是 nav2 官方"反推的，写代码前应跑一遍 `grep -rn "BT_REGISTER_NODES\|bt_nodes" src/` 确认） | **【推断】推荐形态**：探测器发一个**状态话题**（如 `/traversability/status`，`std_msgs/String` 或自定义 msg：`{坡度档, 净空档, 落空档, 有效时间}`），BT 条件节点只做"读 latched 状态 + 与当前位姿/路径点比对"。**好处**：探测器与 BT 解耦，BT 里不跑重计算 |
 
@@ -2150,7 +2150,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
 
 ### 5.1 为什么这是"别人没有"的东西
 
-**【事实】** `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl`
+**【事实】** `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl`
 就是 Gazebo **实际加载的那份几何**（`GAZEBO_MODEL_PATH` 指向 `<share>/hzmi_rm_simulation/meshes`，
 见 `docs/worlds.md` §2.3），sha256 `cc723f3156999598127dfd34d1467767773708ecd46e78f6ad4c40de597d0846`。
 **【事实】** 它的换算口径已经完全定死：**毫米单位**、`<scale>0.001`、`<visual>/<collision>` pose
@@ -2265,7 +2265,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
 | **GridMap（2.5D 层的原生显示）** | `rviz2` 的 **`grid_map_rviz_plugin`** 提供 `GridMap` display：每个 layer 一个可视化开关、可调色标 | **要装** `ros-humble-grid-map-rviz-plugin`（+ 产 GridMap 话题要 `ros-humble-grid-map-msgs`）；本机**未装**，apt 候选 **2.0.1-1jammy** |
 | **把层当 OccupancyGrid 看**（插件缺失时的替代） | GridMap → OccupancyGrid 转换后当普通 `Map` 显示；或用 **`grid_map_costmap_2d`**（apt，**现成**的"GridMap ↔ costmap_2d"接口） | 转换库要装 `ros-humble-grid-map-costmap-2d`（本机未装，候选 2.0.1） |
 | **OctoMap 的八叉树** | `octomap_rviz_plugins` 的 `OccupancyGrid`/`OccupancyMap` display | **要装** `ros-humble-octomap-rviz-plugins`（本机未装，候选 2.1.1）+ `octomap_server`（候选 2.3.1） |
-| **现有代价地图/图层本身** | `nav2.rviz`（`src/nav/rm_navigation/rm_navigation/rviz/nav2.rviz`）里已有 costmap 显示；`Map` 显示看 `map` | 不需要 |
+| **现有代价地图/图层本身** | `nav2.rviz`（`src/rm_nav/rm_navigation/rm_navigation/rviz/nav2.rviz`）里已有 costmap 显示；`Map` 显示看 `map` | 不需要 |
 
 ### 6.2 离线 PNG 路线（**现在就能用，不需要装任何东西**）
 
@@ -2315,7 +2315,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
 | 项 | 内容 |
 |---|---|
 | **前置** | 第一步通过；§3.1 的**三段式阈值**已定（**先用 15/25 两档，并显式标注"25° 来自 `pcd_to_nav2_map.py` 的旧默认值"**） |
-| **交付物** | ① 离线烘出的 `<world>_slope.pgm`（三档）+ 复用既有 `static_layer` 机制挂上（**不改 launch**：`static_layer` 已在 params 里，加一个实例或加一张图）；<br>② 若"一张 pgm 不够"（要连续代价），再写 `src/nav/rm_navigation/rm_costmap_layers/` 的 `SlopeLayer`（`nav2_costmap_2d::Layer`），`enabled` 挂进 `navigation_launch.py` 的真值表；<br>③ A/B + 回归 |
+| **交付物** | ① 离线烘出的 `<world>_slope.pgm`（三档）+ 复用既有 `static_layer` 机制挂上（**不改 launch**：`static_layer` 已在 params 里，加一个实例或加一张图）；<br>② 若"一张 pgm 不够"（要连续代价），再写 `src/rm_nav/rm_navigation/rm_costmap_layers/` 的 `SlopeLayer`（`nav2_costmap_2d::Layer`），`enabled` 挂进 `navigation_launch.py` 的真值表；<br>③ A/B + 回归 |
 | **工作量【推断】** | 静态图路线 0.5~1 人日；写插件 + 挂槽位 + A/B **3~5 人日**（含 `local_obstacle_truth_table.py` 那类静态校验脚本的更新） |
 | **验收判据** | ① **23° 坡在真值层与派生层都是"可行驶"**（§5.4 第 1 行三条）；<br>② `nav_smoke_regression.py` 的 **P0 回归 PASS**，且 `recoveries` / 用时与基线同级（对照：换图那次 `SUCCEEDED 54.2 s vs 57.9 s`、`recoveries` 都是 4，`docs/mapping_2d_from_cloud.md` §6.4）；<br>③ **规划器对 5 个坡道/走廊目标的成功率 ≥ 4/5**（基线 2/5 → 点云图 5/5）；<br>④ **不许把可走区切碎**：派生层里"从出生点可达的面积"不得比真值口径小 10% 以上（对照真值 176 m²，`docs/worlds.md` §6）；<br>⑤ 槽位互斥/真值表校验脚本仍然 PASS |
 
@@ -2391,7 +2391,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
    * 怎么确认：先在**离线回放**（`ros2 bag play` + 只起 `bt_navigator` + 假 costmap）里验 BT 分支，
      再 `mode:=nav` 单次跑，**最后**才 A/B。**【推断】** 这一步之前不动 BT。
 6. **【待测】坑底/洼地的传感器覆盖（落空层的"看得见"前提）。**
-   * 已知：**【事实】** MID360 的**下视 FOV 只有 −7.22°**（`src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro` 的
+   * 已知：**【事实】** MID360 的**下视 FOV 只有 −7.22°**（`src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro` 的
      `<vertical><min_angle>${-7.22/180*M_PI}</min_angle>`），且 `docs/issues_and_findings.md` #26 的几何结论：
      "高 h 的墙需 `d ≥ (0.226 − h)/tan 7°`（h=0.15 m→0.62 m）⇒ **越近越看不见**"。
      **【推断】** 同一个几何对"坑"更狠：站在坑沿上，**坑底**在雷达的 −7.22° 以下 ⇒ **根本扫不到**。
@@ -2442,7 +2442,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
 
 | 计划里的项 | 现状 | 证据 / 位置 |
 |---|---|---|
-| **A. 坡度（"这格是能开的斜面还是台阶沿"）判据** | ✅ **已实现（实时 + 离线同一套阈值）** | `src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/low_terrain_classifier.hpp`（实时，接在两个地面分割节点之后）；阈值真源 `src/bringup/rm_nav_bringup/config/traversability_criteria.yaml`（离线 `pcd_to_nav2_map.py --criteria-file` 读同一份）。实测见 `docs/ground_segmentation_slots.md` §10 |
+| **A. 坡度（"这格是能开的斜面还是台阶沿"）判据** | ✅ **已实现（实时 + 离线同一套阈值）** | `src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/low_terrain_classifier.hpp`（实时，接在两个地面分割节点之后）；阈值真源 `src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml`（离线 `pcd_to_nav2_map.py --criteria-file` 读同一份）。实测见 `docs/ground_segmentation_slots.md` §10 |
 | A 的"**坡度值本身要发布出去**"（连续量，供限速） | ✅ **2026-10-07 已做**：同一帧的粗格缓存上再算一次"车前 1~3 m 走廊"的**连续量**（局部坡度、**坡度变化** `dtan`、**台阶残差** `step`），并按物理标定的速度表 + 刹车距离界换成**速度上限**，发 nav2 原生 `nav2_msgs/SpeedLimit`（controller_server → MPPI `setSpeedLimit()` 缩放 `vx_max/vy/wz`） | 连续量出口：`low_terrain_classifier.hpp` 的 `CorridorProfile`；速度映射：`slope_speed_limit.hpp`；ROS 接线：`traversability_ros.hpp`；**独立报告**（含物理推导与整栈 A/B）：`docs/slope_speed_limiting.md` |
 | A 的"**2.5D 高程图层**" | ❌ 没做（不建 `rm_elevation_map`） | 判据仍是"点云 + 栅格"的一次性计算，没有跨帧高程图 |
 | **B. 落空 / 负障碍（坑、边沿）** | ⚠️ **只做了一半**：台阶/边沿的"上跳"能判（`step_edge`），**"下跳/落空"没有独立判据** —— 坑沿只在"高差判据"能覆盖的方向上被抓到（判据是相对**局部最低**地面的高差，向下跳变在点云里表现为"那一侧没有点"） | `docs/ground_segmentation_slots.md` §10.4 的"台阶/边沿格"口径就是上跳；下跳缺"反证"结构（本文 §2 表 B 行原样） |
@@ -2480,13 +2480,13 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
 | `ground` 槽位默认 **linefit**、不换的 5 个条件 | 同上 §4.1 / §7.1 / §7.2 |
 | `/segmentation/ground` 每帧只有 **~700 点**（≈11 KB） | `docs/issues_and_findings.md` #25 的更正 |
 | `p2l range_min` 历史 `0.45 → 0.2 → 0.12 → 0.05`；"45 cm 盲区已不存在" | `docs/algorithm_matrix.md` §七（2026-09-21 行）；`docs/stvl_local_costmap.md` §168/§232 |
-| MID360 下视 FOV **−7.22°**、"越近越看不见" | `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro`；`docs/issues_and_findings.md` #26 |
+| MID360 下视 FOV **−7.22°**、"越近越看不见" | `src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro`；`docs/issues_and_findings.md` #26 |
 | 2.5D 空缺槽位：`rm_elevation_map` / `rm_costmap_layers` | `docs/algorithm_matrix.md` §一.1 / §六；`docs/architecture.md` §3.2.7 |
 | 维度决策：导航层**继续 2D**、2.5D 只两处增量、3D 不进在线决策 | `docs/algorithm_matrix.md` §8.2 |
-| 图层槽位真值表与 `enabled` 生成逻辑 | `src/nav/rm_navigation/rm_navigation/launch/navigation_launch.py:50-62, 86-106` |
-| nav2 参数：`robot_radius 0.22`、`inflation_radius` 0.5/0.55、`max_obstacle_height 2.0`、`min_obstacle_height 0.0`(2026-09-24 由 0.2)、`bt_navigator.plugin_lib_names` 31 项、`behavior_plugins` 4 项、**无** `default_bt_xml_filename` | `src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml`（:82-121 / :136-147 / :160-197 / :225-251 / :288-295 / :303-355 / :378-385 / :402-412） |
-| 本车几何：轮半径 0.06、轮宽 0.05、`base_link` 碰撞盒 0.2×0.3×0.1、IMU 盒顶 z=0.15、Livox 在 `+(0.12,0,0.175)` | `src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`（:5-6 / :22-40 / :155-186 / :262-264） |
-| 真车 Livox 在 `+(0.0,0.045,0.49)` | `src/bringup/rm_nav_bringup/urdf/sentry_robot_real.xacro`（:16） |
+| 图层槽位真值表与 `enabled` 生成逻辑 | `src/rm_nav/rm_navigation/rm_navigation/launch/navigation_launch.py:50-62, 86-106` |
+| nav2 参数：`robot_radius 0.22`、`inflation_radius` 0.5/0.55、`max_obstacle_height 2.0`、`min_obstacle_height 0.0`(2026-09-24 由 0.2)、`bt_navigator.plugin_lib_names` 31 项、`behavior_plugins` 4 项、**无** `default_bt_xml_filename` | `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml`（:82-121 / :136-147 / :160-197 / :225-251 / :288-295 / :303-355 / :378-385 / :402-412） |
+| 本车几何：轮半径 0.06、轮宽 0.05、`base_link` 碰撞盒 0.2×0.3×0.1、IMU 盒顶 z=0.15、Livox 在 `+(0.12,0,0.175)` | `src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`（:5-6 / :22-40 / :155-186 / :262-264） |
+| 真车 Livox 在 `+(0.0,0.045,0.49)` | `src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_real.xacro`（:16） |
 
 ## 附录 B：复跑本文"本次核对"的命令
 
@@ -2503,7 +2503,7 @@ apt-cache search ros-humble-elevation      # 期望：空（Humble 无 apt 包�
 #    二进制 STL：80 B 头 + uint32 面数 + 每面 50 B（3f 法向 + 9f 顶点 + uint16）
 python3 - <<'PY'
 import numpy as np, struct
-p='src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl'
+p='src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl'
 d=open(p,'rb').read(); n=struct.unpack('<I',d[80:84])[0]
 arr=np.frombuffer(d,dtype=np.uint8,count=n*50,offset=84).reshape(n,50)
 T=np.frombuffer(arr[:,12:48].tobytes(),dtype='<f4').reshape(n,3,3).astype(float)*0.001
@@ -2681,7 +2681,7 @@ python3 -c "import importlib;[print(m, (lambda: (importlib.import_module(m), 'OK
 
 ## 7. 与 MPPI 的本质差异（本仓库 MPC vs 我们 bench 的 Nav2 MPPI）
 
-我们的 MPPI 实配（[nav2_params_sim_mppi.yaml](../src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_mppi.yaml)）：`controller_frequency 30 Hz`[:107]、`motion_model "Omni"`[:143]、`time_steps 60`[:145]、`batch_size 1500`[:151]、6 个 critic[:170-171]、局部代价图 `resolution 0.02`[:235]、`robot_radius 0.22`[:248]、`inflation_radius 0.5`[:305]、STVL `voxel_size 0.05`[:362]。
+我们的 MPPI 实配（[nav2_params_sim_mppi.yaml](../src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_mppi.yaml)）：`controller_frequency 30 Hz`[:107]、`motion_model "Omni"`[:143]、`time_steps 60`[:145]、`batch_size 1500`[:151]、6 个 critic[:170-171]、局部代价图 `resolution 0.02`[:235]、`robot_radius 0.22`[:248]、`inflation_radius 0.5`[:305]、STVL `voxel_size 0.05`[:362]。
 
 | 维度 | 本仓库 MPC（梯度/RTI-QP） | 我们 MPPI（采样） | 谁更强 |
 |---|---|---|---|
@@ -2709,8 +2709,8 @@ python3 -c "import importlib;[print(m, (lambda: (importlib.import_module(m), 'OK
 | ROS 2 Humble | ✅ `/opt/ros/humble`，`ROS_DISTRO=humble` | 满足 |
 | Nav2（对照用） | ✅ `nav2_mppi_controller` / `nav2_controller` / `nav2_costmap_2d` / `nav2_smac_planner` / `nav2_navfn_planner` 均 **1.1.20** | 满足 |
 | STVL | ✅ `/opt/ros/humble/share/spatio_temporal_voxel_layer` | 满足 |
-| `pointcloud_to_laserscan`、`linefit`、`fast_lio`、`point_lio`、`livox_ros_driver2` | ✅ 源码在 `src/perception/rm_perception/...`、`third_party/`，且 `install/` 里已构建 | 满足 |
-| `icp_registration` | ✅ **我们已有**：[src/localization/rm_localization/icp_registration](../src/localization/rm_localization/icp_registration)（本仓库同款包） | 满足 |
+| `pointcloud_to_laserscan`、`linefit`、`fast_lio`、`point_lio`、`livox_ros_driver2` | ✅ 源码在 `src/rm_perception/rm_perception/...`、`third_party/`，且 `install/` 里已构建 | 满足 |
+| `icp_registration` | ✅ **我们已有**：[src/rm_localization/rm_localization/icp_registration](../src/rm_localization/rm_localization/icp_registration)（本仓库同款包） | 满足 |
 | **NLopt** | ❌ 无 `/usr/include/nlopt*`，`dpkg -l \| grep nlopt` 空 → `sudo apt install libnlopt-dev`（`bspline_opt/CMakeLists.txt:9` 是 `REQUIRED`） | **必装** |
 | **ACADO Toolkit** | ❌ 无 `/usr/local/include/acado*`、无 apt 包 —— **但构建不需要**（`find_package(ACADO)` 已注释，只链预编译 `.a`）；**只有"要改模型/约束/N"时才需要**（MATLAB+ACADO 或 ACADO C++ 工具链） | 视目标而定 |
 | **qpOASES** | ❌ 独立库没装，**但源码随包内嵌**（`omni_model/qpoases/SRC|INCLUDE`） | 无需另装 |
@@ -2722,9 +2722,9 @@ python3 -c "import importlib;[print(m, (lambda: (importlib.import_module(m), 'OK
 
 ### 8.2 缺的"部件"（逐条核对）
 
-1. **"从 Livox 点云建 ESDF" —— 其实不缺**：`plan_env` 直接吃 `LaserScan`（`laser_topic`），而我们的 `/scan` 正是 `Livox → linefit(/segmentation/obstacle) → pointcloud_to_laserscan` 同一条链（[bringup_sim.launch.py:37](../src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py#L37)、[:264-275](../src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py#L264)、[laserscan_params.yaml](../src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml)）。差别只在参数：我们 `max_height 0.1` / `range_min 0.12`，仓库 `max_height 0.5` / `range_min 0.0` / `range_max 10.0`（R:planner_manager/launch/plan.launch.py:L94-L101）。
+1. **"从 Livox 点云建 ESDF" —— 其实不缺**：`plan_env` 直接吃 `LaserScan`（`laser_topic`），而我们的 `/scan` 正是 `Livox → linefit(/segmentation/obstacle) → pointcloud_to_laserscan` 同一条链（[bringup_sim.launch.py:37](../src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py#L37)、[:264-275](../src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py#L264)、[laserscan_params.yaml](../src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml)）。差别只在参数：我们 `max_height 0.1` / `range_min 0.12`，仓库 `max_height 0.5` / `range_min 0.0` / `range_max 10.0`（R:planner_manager/launch/plan.launch.py:L94-L101）。
 2. **2D→3D / 2.5D 表示 —— 不需要**（见 8.4）。
-3. **麦轮运动学模型 —— 已经有等价物**：`omni_model` 的模型就是全向一阶模型（`ẋ=vx cosψ−vy sinψ`…），与 Nav2 MPPI 的 `Omni` 同族。要改的是**速度包络**：把它从 ±0.5 / ±0.1 换成我们的（参照 [nav2_params_sim_mppi.yaml](../src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_mppi.yaml#L141) 附近的 `vx_max/w_max`），**而这需要重新生成 ACADO 代码**（`lbValues/ubValues` 在 `acado_initializeSolver` 里写死，手改生成码属于 hack）。
+3. **麦轮运动学模型 —— 已经有等价物**：`omni_model` 的模型就是全向一阶模型（`ẋ=vx cosψ−vy sinψ`…），与 Nav2 MPPI 的 `Omni` 同族。要改的是**速度包络**：把它从 ±0.5 / ±0.1 换成我们的（参照 [nav2_params_sim_mppi.yaml](../src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_mppi.yaml#L141) 附近的 `vx_max/w_max`），**而这需要重新生成 ACADO 代码**（`lbValues/ubValues` 在 `acado_initializeSolver` 里写死，手改生成码属于 hack）。
 4. **求解器构建**：`libacado_exported_rti.a` 是 x86-64 预编译产物；本机是 x86-64（i7-14700HX，28 线程）→ 可用，但要注意 ABI/`-lrt` 链接与 GCC 版本。【推论】若不想碰 ACADO：这个 OCP 极小（3 状态 × 3 控制 × 30 步 + 仅箱约束），用 **CasADi+OSQP / acados / 手写 iLQR-DDP** 重写约 200–400 行，反而更可控（也顺便解决"包络写死"与"加 ESDF 项"两个问题）。
 5. **集成契约**：它发 `/cmd_vel` 的 `Twist`（含 `linear.y`、`angular.z`）。注意我们踩过的坑——`fake_vel_transform` 会在小陀螺模式下替换角速度（见 [algorithm_axes.md:129-131](01-architecture.md)）⇒ 该节点必须挂在 `fake_vel_transform` **之前**（或车上关 spin），否则行为不可预期。
 
@@ -2795,7 +2795,7 @@ python3 -c "import importlib;[print(m, (lambda: (importlib.import_module(m), 'OK
 - 生成码维度/约束：R:planner_manager/omni_model/acado_common.h:L65-L89；R:planner_manager/omni_model/acado_solver.c:L1212-L1223
 - 2D EDT：R:plan_env/src/sdf_map.cpp:L352-L473；梯度：R:plan_env/src/edt_environment.cpp:L71-L114
 - 规划–控制流：R:planner_manager/src/kino_replan_fsm.cpp:L50-L164（规划）、L246-L375（控制）；R:planner_manager/include/planner_manager/kino_replan_fsm.hpp:L344-L500（FSM）
-- 本机对照：`/opt/ros/humble/share/{nav2_mppi_controller,spatio_temporal_voxel_layer}`；[nav2_params_sim_mppi.yaml](../src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_mppi.yaml#L141)；[bringup_sim.launch.py](../src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py#L37)
+- 本机对照：`/opt/ros/humble/share/{nav2_mppi_controller,spatio_temporal_voxel_layer}`；[nav2_params_sim_mppi.yaml](../src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_mppi.yaml#L141)；[bringup_sim.launch.py](../src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py#L37)
 
 
 ---
@@ -3205,8 +3205,8 @@ nav2 maintainer 的结论是：**`use_composition: true` 强烈推荐**（"reduc
 ### 5.1 `/cmd_vel` 是单发布者契约，接之前先决定"谁拥有它"
 
 - nav2 内部：`controller_server` 是唯一发布 `cmd_vel` 的 server（`vel_publisher_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 1)`）【源码】`controller_server.cpp:198`；`nav2_behaviors`（Spin/BackUp…）自身也会发速度指令，所以"谁能发速度"本来就是 nav2 的配置问题。
-- **我们栈的实际链路**（【我们的实测/文档】`src/nav/rm_navigation/rm_navigation/launch/navigation_launch.py`）：
-  `controller_server`（`cmd_vel → cmd_vel_nav`，:237）→ `nav2_velocity_smoother`（`cmd_vel → cmd_vel_nav`、`cmd_vel_smoothed → cmd_vel`，:298）→ `/cmd_vel` → `fake_vel_transform`（订阅 `/cmd_vel`，发布 `/cmd_vel_chassis`，并以 20 Hz 发布 `base_link→base_link_fake`）【我们的实测/文档】`src/nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp:11-14`。
+- **我们栈的实际链路**（【我们的实测/文档】`src/rm_nav/rm_navigation/rm_navigation/launch/navigation_launch.py`）：
+  `controller_server`（`cmd_vel → cmd_vel_nav`，:237）→ `nav2_velocity_smoother`（`cmd_vel → cmd_vel_nav`、`cmd_vel_smoothed → cmd_vel`，:298）→ `/cmd_vel` → `fake_vel_transform`（订阅 `/cmd_vel`，发布 `/cmd_vel_chassis`，并以 20 Hz 发布 `base_link→base_link_fake`）【我们的实测/文档】`src/rm_nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp:11-14`。
 - **⇒ 若走独立节点形态，必须显式二选一**：要么不启 `controller_server`（并把 `/cmd_vel` 让给它），要么让它只发 `/plan`、由 nav2 控制器跟踪。**两条链路同时发 `/cmd_vel` = 不定态**。
 - 另外 `fake_vel_transform` 的 `spin_speed≠0` 会让 nav 看到的 `base_link_fake` **凭空旋转**而雷达不转（我们已记录：`docs/robot_models.md:321` 建议 `spin_speed:=0.0`；`spin_speed==0` 时 `base_link_fake ≡ base_link`）——**独立节点若直接用 `odom` 系做规划/控制，会绕过这套坐标系，行为与 nav2 侧不可比**。
 
@@ -3229,7 +3229,7 @@ if ((*iter_z) <= max_obstacle_height_ && (*iter_z) >= min_obstacle_height_) { ..
 `global_frame_` 来自 `layered_costmap_->getGlobalFrameID()`【源码】`obstacle_layer.cpp:122` + `observation_buffer.cpp`（Humble 分支）。
 
 ⇒ **含义（对本文这个库直接相关）**：
-- 我们的 **global costmap 的 global frame 是 `map`，local costmap 是 `odom`**；nav2 侧 `robot_base_frame` 在 sim 槽位里是 **`base_link_fake`**（【我们的实测/文档】`src/nav/rm_navigation/rm_navigation/params/nav2_params.yaml:172-173,239-240`（`global_frame: odom` / `map`）、`nav2_params_sim_base.yaml:86,129,285,414`（三处 costmap + behavior 均为 `robot_base_frame: base_link_fake`，注释写明"与 local/global costmap、controller 保持一致（哨兵云台系）"）；同族外部证据 `docs/cod_nav_macro_integration.md:187-188`）。⇒ **高度带、`robot_radius`/footprint、origin 全部是"该图自己那个 frame 下的量"**；把 global 的高度带参数抄到 local（或反之）本身就换了参考系。
+- 我们的 **global costmap 的 global frame 是 `map`，local costmap 是 `odom`**；nav2 侧 `robot_base_frame` 在 sim 槽位里是 **`base_link_fake`**（【我们的实测/文档】`src/rm_nav/rm_navigation/rm_navigation/params/nav2_params.yaml:172-173,239-240`（`global_frame: odom` / `map`）、`nav2_params_sim_base.yaml:86,129,285,414`（三处 costmap + behavior 均为 `robot_base_frame: base_link_fake`，注释写明"与 local/global costmap、controller 保持一致（哨兵云台系）"）；同族外部证据 `docs/cod_nav_macro_integration.md:187-188`）。⇒ **高度带、`robot_radius`/footprint、origin 全部是"该图自己那个 frame 下的量"**；把 global 的高度带参数抄到 local（或反之）本身就换了参考系。
 - 我们已有同族教训：`docs/architecture.md:303` 把 `min/max_obstacle_height` 定性为"机器人碰撞体的高度范围"，而 local 的 `/scan` 是**相对车顶 `livox_frame` 的 z∈[−1.0, +0.1] 切片**；`docs/tilted_lidar_fidelity.md` 整篇记录的是"点云不在它自称的那个帧里 / odom 帧被转 30°"这个坑（§H1、§I.2）。**把库接进来时，"地图原点/分辨率/朝向"必须从 `costmap_ros` 读，不能从参数里另抄一份。**
 - **对上游库的具体换算**（本次从源码核实）：`YAstar::transformPos(pos) = (pos - originPos) / mapping`（`yastar.cpp:883-886`）⇒ 库的 `originPos` **就是"格 (0,0) 在世界系里的坐标"**，和 nav2 的 `getOriginX()/getOriginY()` 语义**一致**；数组是 RowMajor `(height, width)`、按 `[y][x]` 索引（`isInObstacle(x,y)` 读 `occMap(y,x)`，`yastar.cpp:936-939`），和 nav2 `char map` 的 `map[y*size_x + x]` **几何上兼容**。
 - ⚠️ **但值域不兼容（这是最容易踩的一脚）**：`YAstar::setMap(int w, int h, u_char* mapData)` 会把数据映射成 `x == 0 ? 1.f : 0.f`，即 **0 = 障碍、非 0 = 自由**（`yastar.cpp:404-417`），阈值 `occThs = 0.5f`（`yastar.hpp:309`）；而 nav2 的 master grid **0 = `FREE_SPACE`、254 = `LETHAL_OBSTACLE`、255 = `NO_INFORMATION`**（§1.4）。**直接把 `getCharMap()` 喂进去 = 整张图取反**（自由变障碍）。另一个重载 `setMap(..., std::vector<int8_t>& data)` 用 `x == 0 ? 0 : 1`（`yastar.cpp:418-430`），它符合"0 空闲"的 occupancy 直觉，**但会把 `-1`（unknown）当成障碍**。⇒ **必须自己写显式转换函数 + 一个单元测试**（§7.3 骨架里给了 `0/1` 映射）。
@@ -4116,7 +4116,7 @@ planner_server:
 | **`Xiancaijiang/rm2025_sentry_nav`**（PolarBear 2025 的另一公开副本/前身） | ✅ <https://github.com/Xiancaijiang/rm2025_sentry_nav> | 与 `pb2025_sentry_nav` 同源；可作为"同一套设计在不同赛季的演化"样本 |
 | **`HongbiaoZ/autonomous_exploration_development_environment`** | ✅ <https://github.com/HongbiaoZ/autonomous_exploration_development_environment> | 1.2 **2.5D 地形分析**（`terrain_analysis`/`terrain_analysis_ext`）与 3.7 探索式导航的参考实现；被多个 RM 队直接借用（PolarBear、SCURM 均引用它） |
 | **`SMBU-PolarBear-Robotics-Team/small_gicp_relocalization`** | ✅ <https://github.com/SMBU-PolarBear-Robotics-Team/small_gicp_relocalization> | 1.12 + 2.4：把先验 PCD 与实时点云做 GICP 配准求 `map→odom`（RM 生态里"PCD 先验重定位"的标准件） |
-| **`icp_registration`**（我们 bench 内 `src/localization/rm_localization/icp_registration`） | 本地包（无外部 URL） | 1.12 + 2.4：与上者同类，作为我们 `localization:=icp` 槽的实现 |
+| **`icp_registration`**（我们 bench 内 `src/rm_localization/rm_localization/icp_registration`） | 本地包（无外部 URL） | 1.12 + 2.4：与上者同类，作为我们 `localization:=icp` 槽的实现 |
 
 ---
 
@@ -4565,7 +4565,7 @@ tools/scripts/localization/run_nav_smoke_regress.sh:44,60: pkill -9 -x gzserver
 | # | 机制 | 落点（文件 / 键） | 贡献的解析根 | 生效范围 |
 |---|---|---|---|---|
 | (a) **启动侧** | `rm_nav_bringup/launch/bringup_sim.launch.py` 与 `hzmi_rm_simulation/launch/rm_simulation.launch.py` 里的 `_gazebo_model_path_setup()`（`OpaqueFunction`，**必须排在 include gzserver/gzclient 之前**），用 `AppendEnvironmentVariable('GAZEBO_MODEL_PATH', …)` | `<install>/robot11/share`（= `os.path.dirname(get_package_share_directory('robot11'))`） | 只有 `robot:=robot11`（真带 `<mesh>` 视觉的槽位）会执行；默认模型 / `hzmirm` 一条都不加 ⇒ 它们的 env / 日志 / 时序**逐字节不变**；追加不覆盖用户原值；用户已手工 export 过同一目录时幂等跳过 |
-| (b) **包侧** | `src/simulation/rm_sim/robot_models/robot11_description/package.xml`：`<export><gazebo_ros gazebo_model_path="${prefix}/.."/></export>` | `<install>/robot11/share/robot11/..`（同一个目录，字面量带 `..`） | **任何** gazebo 入口都吃得到：本仓 launch、裸 `ros2 launch gazebo_ros gzserver.launch.py` / `gzclient.launch.py`、`gz sim`（实现：`/opt/ros/humble/lib/gazebo_ros/gazebo_ros_paths.py` 扫描各包 package.xml 后把 `${prefix}` 换成本包 share，再拼进 `ExecuteProcess` 的 `additional_env`） |
+| (b) **包侧** | `src/rm_simulation/rm_sim/robot_models/robot11_description/package.xml`：`<export><gazebo_ros gazebo_model_path="${prefix}/.."/></export>` | `<install>/robot11/share/robot11/..`（同一个目录，字面量带 `..`） | **任何** gazebo 入口都吃得到：本仓 launch、裸 `ros2 launch gazebo_ros gzserver.launch.py` / `gzclient.launch.py`、`gz sim`（实现：`/opt/ros/humble/lib/gazebo_ros/gazebo_ros_paths.py` 扫描各包 package.xml 后把 `${prefix}` 换成本包 share，再拼进 `ExecuteProcess` 的 `additional_env`） |
 
 **哪条在实际运行里干活？** 实测（§5.1.3 的 env dump）一次 `robot:=robot11` 的 launch 跑起来后，
 gzserver/gzclient 的 env 是：
@@ -4682,7 +4682,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py robot:=robot11 world:=RMUC2026 
 ls -l install/robot11/share/robot11/meshes/decimated/l2.stl
 ls -l install/robot11/share/robot11/../robot11/meshes/decimated/l2.stl
 # ② 确认 sdformat 确实把 package:// 改写成了 model://（应当数出 12 条）
-xacro src/bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro robot11_visual:=decimated > /tmp/r11.urdf
+xacro src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro robot11_visual:=decimated > /tmp/r11.urdf
 gz sdf -p /tmp/r11.urdf | grep -c 'uri>model://robot11'
 # ③ 包侧的 export 是否真的进了 install/（重建后才会有）
 grep gazebo_model_path install/robot11/share/robot11/package.xml
@@ -5011,7 +5011,7 @@ export no_proxy=localhost,127.0.0.1
 source /opt/ros/humble/setup.bash && source install/setup.bash
 ros2 launch gazebo_ros gzserver.launch.py world:=$PWD/install/hzmi_rm_simulation/share/hzmi_rm_simulation/world/RMUC2026_world/RMUC2026_world.world &
 sleep 10
-xacro src/bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro robot11_visual:=decimated > .tmp_gzgui/rep/robot.urdf
+xacro src/rm_bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro robot11_visual:=decimated > .tmp_gzgui/rep/robot.urdf
 ros2 run gazebo_ros spawn_entity.py -entity robot -file .tmp_gzgui/rep/robot.urdf -x 0 -y 0 -z 0.25 -timeout 90
 
 # 4) 起 GUI，看它自己的日志
@@ -5470,7 +5470,7 @@ map_name:=RMUC2026_diag            # 测试专用名，不碰用户的任何存�
 ```bash
 bash tools/scripts/diag/run_drift_diag.sh --lio small_point_lio --tag spl_resume \
      --map-name RMUC2026_diagresume \
-     --resume-from src/bringup/rm_nav_bringup/map/RMUC2026_cont \
+     --resume-from src/rm_bringup/rm_nav_bringup/map/RMUC2026_cont \
      --domain 97 --port 11555 --driver-args "--timeout 720"
 ```
 
@@ -5597,7 +5597,7 @@ bash tools/scripts/diag/run_drift_diag.sh --lio fastlio --tag fastlio \
 # 4) 续建复现（**只复制**指定存档到测试名，不动源文件）
 bash tools/scripts/diag/run_drift_diag.sh --lio small_point_lio --tag spl_resume \
      --map-name RMUC2026_diagresume \
-     --resume-from src/bringup/rm_nav_bringup/map/RMUC2026_cont \
+     --resume-from src/rm_bringup/rm_nav_bringup/map/RMUC2026_cont \
      --domain 97 --port 11555 --driver-args "--timeout 720"
 
 # 5) 冷/暖地图 A/B（本报告 §5.1 用的就是它：同一段甩转在三个"地图成熟度"上各做一次）
@@ -5632,7 +5632,7 @@ python3 tools/scripts/diag/lio_drift_analyze.py \
 | `tools/scripts/diag/segment_drive.py`、`lio_drift_analyze.py`、`run_drift_diag.sh`、`spec_cold_warm.json` | `git rm` 四个文件 |
 | `docs/lio_drift_diagnosis.md`、`docs/img/spl_fresh_*.png`、`docs/img/spl_resume_*.png` | `git rm` |
 | `docs/mapping_small_point_lio.md` §5.1 末尾追加的一段追测说明 | 删掉那一段 |
-| 测试存档 `map/RMUC2026_diag*`、`PCD/RMUC2026_diag*`（若有） | `rm -f src/bringup/rm_nav_bringup/map/RMUC2026_diag* src/bringup/rm_nav_bringup/PCD/RMUC2026_diag*` |
+| 测试存档 `map/RMUC2026_diag*`、`PCD/RMUC2026_diag*`（若有） | `rm -f src/rm_bringup/rm_nav_bringup/map/RMUC2026_diag* src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_diag*` |
 | `map/.session.yaml` | 每次跑完由 `run_drift_diag.sh` 自动还原成跑之前那一份 |
 
 ---
@@ -5702,7 +5702,7 @@ python3 tools/scripts/diag/lio_drift_analyze.py \
 
 
 > 跑法 = 用户那次：`world:=RMUC2026 mode:=nav lio:=small_point_lio localization:=gicp nav:=mppi
-> planner:=smac2d spin_speed:=0.0`，先验图 `map_yaml:=src/bringup/rm_nav_bringup/map/RMUC2026_v3_spl.yaml`，
+> planner:=smac2d spin_speed:=0.0`，先验图 `map_yaml:=src/rm_bringup/rm_nav_bringup/map/RMUC2026_v3_spl.yaml`，
 > 目标 `(-12.64,-0.31)`，前瞻限速按 `config/traversability_criteria.yaml`（默认开）。
 > 全部数字来自 `tools/scripts/diag/run_nav_lio_timeline.sh` 的无头整栈跑（隔离见 §6），
 > **不是推算、不是回忆**：每条结论后面都挂着信号名与数值，时间轴文件在 §6 列的产物目录里。
@@ -6085,8 +6085,8 @@ nb3: floor=0.45 slope_change_deadband=4   deg step_deadband=0.04 m  target ≤ 3
 | `speed_limit_step_knots_m` / `_mps` | [0.040] / [0.45] | **[0.060] / [0.60]** | 与台阶死区同步（两处必须一致） |
 
 落地点（两处**必须逐键一致**，`check_slope_speed_table.py` 会断言）：
-`src/bringup/rm_nav_bringup/config/traversability_criteria.yaml` 与
-`src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/slope_speed_limit.hpp`。
+`src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml` 与
+`src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/slope_speed_limit.hpp`。
 
 **回退（一键）**：把上表六处改回左列即可；`git revert <本 commit>` 也可以。
 只想"慢一点但比旧表快"：只改 `speed_limit_floor_mps: 0.50` + `peak_target: 38.0` + 两张表
@@ -6219,11 +6219,11 @@ Legend: **[V]** = verified in a primary source I read (source code, official iss
 
 Local artifacts read for grounding (paths relative to repo root):
 
-- `src/perception/rm_perception/pointcloud_to_laserscan/src/pointcloud_to_laserscan_node.cpp` (244 lines)
-- `src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml` and the installed copy
+- `src/rm_perception/rm_perception/pointcloud_to_laserscan/src/pointcloud_to_laserscan_node.cpp` (244 lines)
+- `src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml` and the installed copy
   `install/pointcloud_to_laserscan/share/pointcloud_to_laserscan/config/laserscan_params.yaml`
-- `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py`
-- `src/perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation_ros/src/ground_segmentation_node.cc`
+- `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py`
+- `src/rm_perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation_ros/src/ground_segmentation_node.cc`
 - `/opt/ros/humble/include/tf2_ros/tf2_ros/message_filter.hpp`, `/opt/ros/humble/include/tf2/tf2/buffer_core.hpp`
   (tf2_ros 0.25.23 installed on this machine)
 
@@ -6654,7 +6654,7 @@ Log lines to look for, in order **[V — all strings from `message_filter.hpp`]*
   callback never fires. Then check, in this order:
   1. `ros2 node info /pointcloud_to_laserscan` — is `/segmentation/obstacle` still listed under Subscribers?
      If **not** ⇒ the upstream `sub_.unsubscribe()` path (item 3a) is live on this binary — confirm the patched
-     build (`git log -1 --format=%H -- src/perception/rm_perception/pointcloud_to_laserscan`) is actually installed.
+     build (`git log -1 --format=%H -- src/rm_perception/rm_perception/pointcloud_to_laserscan`) is actually installed.
   2. `ros2 topic info /segmentation/obstacle --verbose | grep -A4 'Node name: pointcloud_to_laserscan'` —
      Reliability must be `BEST_EFFORT` on both ends. Mismatch ⇒ silent starvation.
   3. `ps -o %cpu,etime,cmd -C pointcloud_to_laserscan_node` — a matched subscription plus ~0 % CPU while 0.2 MB
@@ -6784,7 +6784,7 @@ Two configuration defects are worth fixing regardless of which hypothesis wins: 
 
 **坑 ①：`CMakeCache.txt` 里 `CMAKE_BUILD_TYPE` 为空 ≠ 没有优化。**
 
-反例 `FAST_LIO`（`src/localization/rm_localization/FAST_LIO/CMakeLists.txt:4-6`）：
+反例 `FAST_LIO`（`src/rm_localization/rm_localization/FAST_LIO/CMakeLists.txt:4-6`）：
 
 ```cmake
 if(NOT CMAKE_BUILD_TYPE)
@@ -6826,29 +6826,29 @@ grep -oh -- '-O[0-9s]' build/<pkg>/CMakeFiles/*/flags.make | sort -u
 
 | 包 | BT(cache) 前→后 | `-O` 前→后 | `-DNDEBUG` 前→后 | SRC | 归类 |
 |---|---|---|---|---|---|
-| `cartographer` | `Release`→`Release` | `-O3`→`-O3` | yes→yes | `src/localization/rm_localization/cartographer` | 建图槽（本来就好） |
-| `cartographer_ros` | `Release`→`Release` | `-O3`→`-O3` | yes→yes | `src/localization/rm_localization/cartographer_ros` | 建图槽（本来就好） |
-| **`gicp_registration`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/localization/rm_localization/gicp_registration` | **热：GICP 配准（localization:=gicp）** |
-| **`icp_registration`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/localization/rm_localization/icp_registration` | **热：ICP 配准（localization:=icp）** |
-| **`ros2_livox_simulation`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2` | **热：Gazebo 雷达插件（仿真常驻，出 30k 点/帧）** |
-| **`livox_ros_driver2`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/driver/rm_driver/livox_ros_driver2/src` | **热：真机雷达驱动 + `CustomMsg` 序列化** |
-| **`fake_vel_transform`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/nav/rm_navigation/fake_vel_transform` | 常驻（TF/速度变换，计算量小；带 `-Werror`） |
-| **`lio_tf_adapter`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/localization/rm_localization/lio_tf_adapter` | 常驻（TF 适配，计算量小） |
-| `fast_lio` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/localization/rm_localization/FAST_LIO` | 热（LIO 槽）但**本来就 -O3** |
-| `point_lio` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/localization/rm_localization/point_lio` | 同上 |
-| `linefit_ground_segmentation` | ``→`Release` | `-O3`→`-O3` | NO→**yes** | `src/perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation` | 热（地面分割）但本来就 `-O3` |
+| `cartographer` | `Release`→`Release` | `-O3`→`-O3` | yes→yes | `src/rm_localization/rm_localization/cartographer` | 建图槽（本来就好） |
+| `cartographer_ros` | `Release`→`Release` | `-O3`→`-O3` | yes→yes | `src/rm_localization/rm_localization/cartographer_ros` | 建图槽（本来就好） |
+| **`gicp_registration`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/rm_localization/rm_localization/gicp_registration` | **热：GICP 配准（localization:=gicp）** |
+| **`icp_registration`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/rm_localization/rm_localization/icp_registration` | **热：ICP 配准（localization:=icp）** |
+| **`ros2_livox_simulation`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2` | **热：Gazebo 雷达插件（仿真常驻，出 30k 点/帧）** |
+| **`livox_ros_driver2`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/rm_driver/rm_driver/livox_ros_driver2/src` | **热：真机雷达驱动 + `CustomMsg` 序列化** |
+| **`fake_vel_transform`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/rm_nav/rm_navigation/fake_vel_transform` | 常驻（TF/速度变换，计算量小；带 `-Werror`） |
+| **`lio_tf_adapter`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/rm_localization/rm_localization/lio_tf_adapter` | 常驻（TF 适配，计算量小） |
+| `fast_lio` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/rm_localization/rm_localization/FAST_LIO` | 热（LIO 槽）但**本来就 -O3** |
+| `point_lio` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/rm_localization/rm_localization/point_lio` | 同上 |
+| `linefit_ground_segmentation` | ``→`Release` | `-O3`→`-O3` | NO→**yes** | `src/rm_perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation` | 热（地面分割）但本来就 `-O3` |
 | `linefit_ground_segmentation_ros` | ``→`Release` | `-O3`→`-O3` | NO→**yes** | 同上 `.../linefit_ground_segmentation_ros` | 同上 |
-| `pointcloud_to_laserscan` | ``→`Release` | `-O3`→`-O3` | NO→**yes** | `src/perception/rm_perception/pointcloud_to_laserscan` | 热但本来就 `-O3` |
-| `imu_complementary_filter` | ``→`Release` | `-O3`→`-O3` | NO→**yes** | `src/perception/rm_perception/imu_complementary_filter` | 热但本来就 `-O3` |
-| `slam_toolbox` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/localization/rm_localization/slam_toolbox` | 建图槽（本来就 Release） |
-| `teb_local_planner` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/nav/rm_navigation/teb_local_planner/teb_local_planner` | 规划（本来就 Release） |
-| `costmap_converter` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/nav/rm_navigation/costmap_converter/costmap_converter` | 同上 |
-| `teb_msgs` | ``→`Release` | `NONE`→**`-O3`** | NO→**yes** | `src/nav/rm_navigation/teb_local_planner/teb_msgs` | 消息序列化代码（30 Hz 控制环话题） |
-| `costmap_converter_msgs` | ``→`Release` | `NONE`→**`-O3`** | NO→**yes** | `src/nav/rm_navigation/costmap_converter/costmap_converter_msgs` | 消息序列化代码 |
-| `rm_nav_bringup` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/bringup/rm_nav_bringup` | **纯安装包**（只有 launch/params，无编译目标）⇒ 无意义 |
-| `rm_navigation` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/nav/rm_navigation/rm_navigation` | 纯 Python/params ⇒ 无意义 |
-| `hzmi_rm_simulation` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/simulation/rm_sim/sim_env/hzmi_rm_simulation` | 纯 URDF/world ⇒ 无意义 |
-| `cartographer_ros_msgs` | ``→``（未动） | `NONE` | NO | `src/localization/rm_localization/cartographer_ros/cartographer_ros_msgs`（**已不存在**） | ⚠️ 陈旧残留，见 §1.5 |
+| `pointcloud_to_laserscan` | ``→`Release` | `-O3`→`-O3` | NO→**yes** | `src/rm_perception/rm_perception/pointcloud_to_laserscan` | 热但本来就 `-O3` |
+| `imu_complementary_filter` | ``→`Release` | `-O3`→`-O3` | NO→**yes** | `src/rm_perception/rm_perception/imu_complementary_filter` | 热但本来就 `-O3` |
+| `slam_toolbox` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/rm_localization/rm_localization/slam_toolbox` | 建图槽（本来就 Release） |
+| `teb_local_planner` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/rm_nav/rm_navigation/teb_local_planner/teb_local_planner` | 规划（本来就 Release） |
+| `costmap_converter` | ``→`Release` | `-O3`→`-O3` | yes→yes | `src/rm_nav/rm_navigation/costmap_converter/costmap_converter` | 同上 |
+| `teb_msgs` | ``→`Release` | `NONE`→**`-O3`** | NO→**yes** | `src/rm_nav/rm_navigation/teb_local_planner/teb_msgs` | 消息序列化代码（30 Hz 控制环话题） |
+| `costmap_converter_msgs` | ``→`Release` | `NONE`→**`-O3`** | NO→**yes** | `src/rm_nav/rm_navigation/costmap_converter/costmap_converter_msgs` | 消息序列化代码 |
+| `rm_nav_bringup` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/rm_bringup/rm_nav_bringup` | **纯安装包**（只有 launch/params，无编译目标）⇒ 无意义 |
+| `rm_navigation` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/rm_nav/rm_navigation/rm_navigation` | 纯 Python/params ⇒ 无意义 |
+| `hzmi_rm_simulation` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation` | 纯 URDF/world ⇒ 无意义 |
+| `cartographer_ros_msgs` | ``→``（未动） | `NONE` | NO | `src/rm_localization/rm_localization/cartographer_ros/cartographer_ros_msgs`（**已不存在**） | ⚠️ 陈旧残留，见 §1.5 |
 
 **不在上表里的东西：**
 
@@ -6859,7 +6859,7 @@ grep -oh -- '-O[0-9s]' build/<pkg>/CMakeFiles/*/flags.make | sort -u
 
 ### 1.3 "没有 `-O` 且在热路径上"的判定
 
-热路径的判定依据是本仓库的实际装配（`src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py`）：
+热路径的判定依据是本仓库的实际装配（`src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py`）：
 
 | 节点 | 何时在跑 | 改动前的构建口径 |
 |---|---|---|
@@ -6880,23 +6880,23 @@ grep -oh -- '-O[0-9s]' build/<pkg>/CMakeFiles/*/flags.make | sort -u
 
 ```
 $ grep -rn --include=CMakeLists.txt -E '\-O[0-9s]\b|CMAKE_BUILD_TYPE' src/ | sed 's|/CMakeLists.txt:|: |'
-src/perception/rm_perception/pointcloud_to_laserscan: 4:add_compile_options(-std=c++17 -O3)
-src/perception/rm_perception/imu_complementary_filter: 7:add_compile_options(-std=c++17 -O3)
-src/perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation: 6:add_definitions(-std=c++17 -O3)
-src/perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation_ros: 8:add_definitions(-std=c++17 -O3)
-src/nav/rm_navigation/teb_local_planner/teb_local_planner: 5:set(CMAKE_BUILD_TYPE Release)
-src/nav/rm_navigation/costmap_converter/costmap_converter: 5:set(CMAKE_BUILD_TYPE Release)
-src/localization/rm_localization/point_lio: 4:if(NOT CMAKE_BUILD_TYPE) / 5:set(CMAKE_BUILD_TYPE Release) / 10:set(CMAKE_CXX_FLAGS "-std=c++14 -O3")
-src/localization/rm_localization/FAST_LIO: 4:if(NOT CMAKE_BUILD_TYPE) / 5:set(CMAKE_BUILD_TYPE Release) / 10:set(CMAKE_CXX_FLAGS "-std=c++14 -O3")
-src/localization/rm_localization/slam_toolbox: 4:set(CMAKE_BUILD_TYPE Release)
-src/localization/rm_localization/slam_toolbox/lib/karto_sdk: 7:set(CMAKE_BUILD_TYPE Release)
-src/localization/rm_localization/FAST_LIO/include/ikd-Tree: 6:set(CMAKE_CXX_FLAGS "-std=c++14 -pthread -O3")
+src/rm_perception/rm_perception/pointcloud_to_laserscan: 4:add_compile_options(-std=c++17 -O3)
+src/rm_perception/rm_perception/imu_complementary_filter: 7:add_compile_options(-std=c++17 -O3)
+src/rm_perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation: 6:add_definitions(-std=c++17 -O3)
+src/rm_perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation_ros: 8:add_definitions(-std=c++17 -O3)
+src/rm_nav/rm_navigation/teb_local_planner/teb_local_planner: 5:set(CMAKE_BUILD_TYPE Release)
+src/rm_nav/rm_navigation/costmap_converter/costmap_converter: 5:set(CMAKE_BUILD_TYPE Release)
+src/rm_localization/rm_localization/point_lio: 4:if(NOT CMAKE_BUILD_TYPE) / 5:set(CMAKE_BUILD_TYPE Release) / 10:set(CMAKE_CXX_FLAGS "-std=c++14 -O3")
+src/rm_localization/rm_localization/FAST_LIO: 4:if(NOT CMAKE_BUILD_TYPE) / 5:set(CMAKE_BUILD_TYPE Release) / 10:set(CMAKE_CXX_FLAGS "-std=c++14 -O3")
+src/rm_localization/rm_localization/slam_toolbox: 4:set(CMAKE_BUILD_TYPE Release)
+src/rm_localization/rm_localization/slam_toolbox/lib/karto_sdk: 7:set(CMAKE_BUILD_TYPE Release)
+src/rm_localization/rm_localization/FAST_LIO/include/ikd-Tree: 6:set(CMAKE_CXX_FLAGS "-std=c++14 -pthread -O3")
 ```
 
 ### 1.5 顺手发现的两个"脏"点（**未**在本次改动里处理）
 
 1. **`cartographer_ros_msgs` 是陈旧残留**：`build/`、`install/` 里都有它（2026-09-09 的产物，
-   `-O0`），但源码目录 `src/localization/rm_localization/cartographer_ros/cartographer_ros_msgs` **已经不存在**
+   `-O0`），但源码目录 `src/rm_localization/rm_localization/cartographer_ros/cartographer_ros_msgs` **已经不存在**
    （`colcon list` 里也没有这个名字）⇒ **无法重编**，也不该重编：
    真正的包由 **apt 提供**（`/opt/ros/humble/share/cartographer_ros_msgs`，Release）。
    它的 `install/cartographer_ros_msgs/lib/` 是**空的**（`ls` 无输出）⇒ 运行时 `.so` 走 apt，
@@ -6918,7 +6918,7 @@ src/localization/rm_localization/FAST_LIO/include/ikd-Tree: 6:set(CMAKE_CXX_FLAG
 * **隔离**：只有**单个节点**在跑。`ROS_DOMAIN_ID=88`（非默认域），`ROS_LOG_DIR` 落在
   `.tmp_cache/build_opt/roslog_*`（工作区内）。**没有** Gazebo / nav2 / LIO / RViz。
 * **数据/参数**：与 `docs/gicp_backend_small_gicp.md` §4.0 完全同一口径
-  （`src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd` → target 12450 点 @leaf 0.10；合成扫描 4000 点 →
+  （`src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd` → target 12450 点 @leaf 0.10；合成扫描 4000 点 →
   source 3701/3710 点 @leaf 0.05；注入 `(+0.15, −0.15, 0) m` 偏移；`max_corr 1.5`、`iters 16`）。
 * **A/B 之间只差一个变量**：`-DCMAKE_BUILD_TYPE=Release`（业务代码 = 同一个 commit）。
 * **负载（诚实披露）**：改动前的台架 run 在 `load≈2.1~2.2`，改动后在 `load≈6.2`（**更高**）。
@@ -6927,7 +6927,7 @@ src/localization/rm_localization/FAST_LIO/include/ikd-Tree: 6:set(CMAKE_CXX_FLAG
   ```bash
   source /opt/ros/humble/setup.bash && source install/setup.bash
   install/gicp_registration/lib/gicp_registration/gicp_backend_bench \
-    --pcd src/bringup/rm_nav_bringup/PCD/RMUL2026.pcd --backend both --frames 12
+    --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUL2026.pcd --backend both --frames 12
   # 真节点：
   bash .tmp_cache/gicp_ab/ab_run.sh <TAG> 14 <pcl|small_gicp> tfon \
     -p initial_pose:="[-0.15,0.15,0.0,0.0,0.0,0.0]"     # 注意：必须全写成浮点，见 §8.4
@@ -6983,7 +6983,7 @@ src/localization/rm_localization/FAST_LIO/include/ikd-Tree: 6:set(CMAKE_CXX_FLAG
 ⇒ 这是 **run-to-run 抖动**（small_gicp 的 LM 优化器在极小点附近提前 break，
 OpenMP 归约顺序影响最后几个 bit），**早在 `-O0` 就有**：本仓库
 `docs/gicp_backend_small_gicp.md` §6.2 记录 `-O0` 时节点里就是 **92~96%**，
-`src/localization/rm_localization/gicp_registration/src/registration_backend.cpp:190-198` 也把这条行为差异写在注释里
+`src/rm_localization/rm_localization/gicp_registration/src/registration_backend.cpp:190-198` 也把这条行为差异写在注释里
 （换 `GaussNewtonOptimizer` 可让 `~/converged` 100%）。
 **位姿、fitness、采纳后的 TF 全部一致**（`x=-0.149 y=0.151`）⇒ 只是健康话题的抖动，
 不是精度回归。默认后端是 `pcl`（100% converged），完全不受影响。
@@ -7166,7 +7166,7 @@ endif()
 
 `gicp_registration` 用 `add_subdirectory` 引入它（为了让 RMW 之外的依赖无需 `sudo make install`），
 所以必须防"被第三方 FORCE 掉构建口径"。本包在
-`src/localization/rm_localization/gicp_registration/CMakeLists.txt:35-55` 已经做了 backup/restore：
+`src/rm_localization/rm_localization/gicp_registration/CMakeLists.txt:35-55` 已经做了 backup/restore：
 
 ```cmake
 set(_gicp_registration_build_type_backup "${CMAKE_BUILD_TYPE}")
@@ -7399,7 +7399,7 @@ BIT 专门做了一个 `/cloud_registered_full`（逐点去畸变、稠密）正
 ## 7. 更正记录（2026-11-11 晚）：ROGMap 要的是世界系云
 
 曾有一版结论认为"ROGMap 把输入当作传感器系、自己乘位姿"，**该结论错误**。
-源码依据（`src/vendor/rog_map/src/vendor/rog_map/prob_map.cpp`，`updateProbMap` → `raycastProcess`）：
+源码依据（`src/rm_vendor/rog_map/src/rm_vendor/rog_map/prob_map.cpp`，`updateProbMap` → `raycastProcess`）：
 
 ```cpp
 Vec3f p(pcl_p.x, pcl_p.y, pcl_p.z);      // 点坐标直接用
@@ -7650,8 +7650,8 @@ void Grid2D::FinishUpdate() {
   * **LaserScan**: only if some beam survives `msg_conversion` with
     `range > options_.max_range()`. For **this workspace it can never happen**: the scan comes
     from `pointcloud_to_laserscan` with `range_max: 10.0`, `use_inf: true`
-    (`src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`), while
-    `TRAJECTORY_BUILDER_2D.max_range = 12.0` (`src/localization/rm_localization/cartographer_ros/configuration_files/cartographer.lua`).
+    (`src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`), while
+    `TRAJECTORY_BUILDER_2D.max_range = 12.0` (`src/rm_localization/rm_localization/cartographer_ros/configuration_files/cartographer.lua`).
     p2l emits no-echo bins as `inf` (or `range_max + inf_epsilon` if `use_inf: false`), and both
     fail `first_echo <= msg.range_max` in the conversion → dropped before cartographer ever
     sees them. **Consequence: `range_data.misses` is always empty for your `/scan`, and
@@ -8431,7 +8431,7 @@ POSE_GRAPH.optimize_every_n_nodes = 2 * TRAJECTORY_BUILDER_2D.submaps.num_range_
 ### 5.10 与本仓现状的差异（【推断】，别把附录当成本仓实测）
 
 1. **本仓 `cartographer.lua` 是 `hit 0.68 / miss 0.40`**（本文 §2(b)/§4(b)），不是附录推荐的 0.75/0.49；0.75/0.49 是**外部用户**在 #1818 修好的值 ⇒ 想采纳必须在本仓做 A/B（`tilted_lidar_fidelity.md`/`debug_fastlio_cartographer.md` 的方法）。
-2. 本仓这份 `src/localization/rm_localization/cartographer/` 是 **fork**，多了 `min_probability_to_clear 0.80` 这类扩展（`docs/mapping/README.md` 有记）；**附录完全没有覆盖这个旋钮**，它与 `insert_free_space` 的交互**未验证**。
+2. 本仓这份 `src/rm_localization/rm_localization/cartographer/` 是 **fork**，多了 `min_probability_to_clear 0.80` 这类扩展（`docs/mapping/README.md` 有记）；**附录完全没有覆盖这个旋钮**，它与 `insert_free_space` 的交互**未验证**。
 3. 本仓 `/scan` 的 `range_max: 10.0` / `max_range: 12.0`（本文 §3(b)）与附录假设一致 ⇒ §5.1 那几条"misses 恒空"的结论对附录同样成立。
 4. 附录的"保留率 ≈40% / 89%"是 **2026-09-23 那次会话**的症状数字，本附录**不把它当本仓现行实测**；本文 §4(b) 的 75/58/… 才是可复算的本仓数字。
 
@@ -8520,8 +8520,8 @@ gdb 现场（2.6.2，`-nullrhi`）：
 
 ## 3. 替代路线：ROS2 驱动 + RViz（已验证可用）
 
-本仓 `src/driver/rm_driver/livox_ros_driver2` **已编译**（`install/livox_ros_driver2`），
-且**已有真机配置**：`src/driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json`
+本仓 `src/rm_driver/rm_driver/livox_ros_driver2` **已编译**（`install/livox_ros_driver2`），
+且**已有真机配置**：`src/rm_driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json`
 （本机 `192.168.1.50`、雷达 `192.168.1.178`、端口 56100/56300/56400 那套）。
 `install/` 里那份是**指向源码的符号链接**，改源码即生效，**不需要重新 `colcon build`**。
 
@@ -8682,7 +8682,7 @@ ARP  : 192.168.1.146 FAILED                  ← 配置里写的 IP 根本不存
 **改哪里（唯一真值文件）**：
 
 ```bash
-src/driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json    # 第 28 行 "ip"
+src/rm_driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json    # 第 28 行 "ip"
 ```
 
 - `install/livox_ros_driver2/share/…/MID360_config.json` 是**符号链接**指向它 ⇒ 改一处即可，**无需重新构建**。
@@ -9007,7 +9007,7 @@ src/driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json    # 第 28
 **本仓内相关**
 
 12. [`gazebo_sim_migration_plan.md``gazebo_sim_migration_plan.md` —— Humble↔Fortress、`gpu_lidar` 图案裁决、无 GPU 裁决、R0/R1/R3 决策表、**我们自己的 Bullet BVH 实测**（§9）
-13. `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/` —— 我们 Classic 插件的 CSV 读取、方向公式、滚动窗口（本轮 F7 的对拍基线）
+13. `src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/` —— 我们 Classic 插件的 CSV 读取、方向公式、滚动窗口（本轮 F7 的对拍基线）
 
 ---
 
@@ -9066,7 +9066,7 @@ Finished <<< rmagine_gazebo_plugins [9.19s]
 | **P8** | 同上 `:160-168` | `ray_backend=physics` 分支：Fortress 下改为 `gzerr` + `return`（明确报"需要 gz-sim8+"），不再静默 | F1/§5 第 3 项 |
 | **P9** | 同上 `:192-198` / `:257-266` / `:308-321` / `:328-347` | 四处 physics 路径（初始 `RaycastData` 组件、PreUpdate 清空、PreUpdate 填 ray、PostUpdate 读结果）全部 `#if` 掉 | 同上 |
 | **P10** | 同上 `:652-663` | `GZ_ADD_PLUGIN` / `GZ_ADD_PLUGIN_ALIAS` → `RMAGINE_GZ_ADD_PLUGIN` / `…_ALIAS` | F5（§5 第 2 项） |
-| **P11** | SDF（**新写的** `mid360_rmuc.sdf`，改的是配置不是代码） | `<csv_file>` 指到 `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv`；`samples 30000`；`point_rate 300000`；`min/max_range 0.1/40`；`frame_id livox_frame`；`output_yaw 0`；`publish_pointcloud_type 3` | F7 + §5 第 5/6 项 |
+| **P11** | SDF（**新写的** `mid360_rmuc.sdf`，改的是配置不是代码） | `<csv_file>` 指到 `src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv`；`samples 30000`；`point_rate 300000`；`min/max_range 0.1/40`；`frame_id livox_frame`；`output_yaw 0`；`publish_pointcloud_type 3` | F7 + §5 第 5/6 项 |
 
 **没有动的**（比预期少）：
 - `components/RaycastData` 之外的 `gz::sim`/`gz::math`/`gz::msgs`/`gz::transport` API **一处都没改**——`worldPose()`、`Model::LinkByName()`、`ISystemPostUpdate` 签名、`<sensor type="custom">` 在 gz-sim6 全部存在（F4 复核通过）。
@@ -9136,7 +9136,7 @@ Error [Converter.cc:156] Unable to convert from SDF version 1.10 to 1.9
 
 #### 10.4.7 新增坑③：**本仓 `RMUC2026_world/model.config` 的 `<sdf>` 是空的，Fortress 直接拒收整个世界**
 
-本仓 `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/model.config` 里写的是：
+本仓 `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/model.config` 里写的是：
 
 ```xml
 <sdf version="1.7"></sdf>

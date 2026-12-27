@@ -48,7 +48,7 @@ run_one() {
       nav:=mppi planner:=smac2d ground:=patchwork \
       local_obstacle:=stvl global_obstacle:=stvl robot:=chassis \
       spin_speed:=0.0 gui:=False nav_rviz:=False \
-      map_yaml:="$PWD/src/bringup/rm_nav_bringup/map/RMUC2027_v2.yaml" \
+      map_yaml:="$PWD/src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.yaml" \
       > "$OUT/$tag.launch.log" 2>&1 ) &
   local LP=$!
   echo "$LP" > "$OUT/$tag.pid"

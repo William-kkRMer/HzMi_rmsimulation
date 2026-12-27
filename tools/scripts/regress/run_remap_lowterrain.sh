@@ -52,7 +52,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$TAG" ] || { echo "必须给 --tag"; exit 2; }
 [ -n "$OUT_DIR" ] || OUT_DIR="$WS/.tmp_lowterrain/remap_$TAG"
-[ -n "$PRIOR_MAP" ] || PRIOR_MAP="$WS/src/bringup/rm_nav_bringup/map/$WORLD.yaml"
+[ -n "$PRIOR_MAP" ] || PRIOR_MAP="$WS/src/rm_bringup/rm_nav_bringup/map/$WORLD.yaml"
 mkdir -p "$OUT_DIR" "/tmp/gzhome-$TAG" "/tmp/mpl-$TAG"
 LOG="$OUT_DIR/$TAG.log"; ROUTE="$OUT_DIR/$TAG.route.json"
 
@@ -151,5 +151,5 @@ if [ "$SAVE_RC" != 0 ]; then
   exit "$SAVE_RC"
 fi
 echo "[remap:$TAG] --- 存档产物 ---"
-ls -la --time-style=+%H:%M "src/bringup/rm_nav_bringup/map/$MAP_NAME".* "src/bringup/rm_nav_bringup/PCD/$MAP_NAME".* 2>&1 | head -12
+ls -la --time-style=+%H:%M "src/rm_bringup/rm_nav_bringup/map/$MAP_NAME".* "src/rm_bringup/rm_nav_bringup/PCD/$MAP_NAME".* 2>&1 | head -12
 echo "[remap:$TAG] DONE"

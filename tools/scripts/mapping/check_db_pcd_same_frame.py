@@ -22,8 +22,8 @@ DB 与 PCD 都来自那次 `map→odom` 坏掉的跑 ⇒ 两者"静态同帧"，
 
 用法（仓库根）：
   python3 tools/scripts/mapping/check_db_pcd_same_frame.py \
-      --db src/bringup/rm_nav_bringup/PCD/RMUC2027_sc_db.npz \
-      --pcd src/bringup/rm_nav_bringup/PCD/RMUC2027.pcd \
+      --db src/rm_bringup/rm_nav_bringup/PCD/RMUC2027_sc_db.npz \
+      --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2027.pcd \
       --bag third_party/eval_data/capture_map2027/bag/raw \
       --max-median 0.05 --max-p90 0.10 --min-frac 0.90
 """

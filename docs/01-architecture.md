@@ -488,19 +488,19 @@ nav2 的扩展点（都是插件）：`nav2_costmap_2d::Layer` / `CostmapFilter`
 
 | 层 | 现在的位置 |
 |---|---|
-| 3D 里程计/建图 | `src/localization/rm_localization/FAST_LIO/`、`src/localization/rm_localization/point_lio/`（原版对照在 `third_party/`） |
-| 地面分割 / 点云→scan / IMU 滤波 | `src/perception/rm_perception/{linefit_ground_segementation_ros2, pointcloud_to_laserscan, imu_complementary_filter}/` |
-| 3D 体素层（STVL） | **apt 第三方**（`/opt/ros/humble/share/spatio_temporal_voxel_layer`）；参数在 `src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_*.yaml` 的 `stvl_layer` |
-| 2D costmap / 规划 / 控制装配 | `src/nav/rm_navigation/rm_navigation/`（launch/params/rviz）；`fake_vel_transform/`、`teb_local_planner/`、`costmap_converter/` |
+| 3D 里程计/建图 | `src/rm_localization/rm_localization/FAST_LIO/`、`src/rm_localization/rm_localization/point_lio/`（原版对照在 `third_party/`） |
+| 地面分割 / 点云→scan / IMU 滤波 | `src/rm_perception/rm_perception/{linefit_ground_segementation_ros2, pointcloud_to_laserscan, imu_complementary_filter}/` |
+| 3D 体素层（STVL） | **apt 第三方**（`/opt/ros/humble/share/spatio_temporal_voxel_layer`）；参数在 `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_*.yaml` 的 `stvl_layer` |
+| 2D costmap / 规划 / 控制装配 | `src/rm_nav/rm_navigation/rm_navigation/`（launch/params/rviz）；`fake_vel_transform/`、`teb_local_planner/`、`costmap_converter/` |
 | 离线工具 | `tools/pcd_to_grid_map.py`（2D 投影，**不是 2.5D**）、`tools/check_map_reachable.py` |
 
 **要做 2.5D，建议这样落位**（符合"目录=角色域"约定）：
 
 | 新组件 | 放哪 | 做什么 |
 |---|---|---|
-| 2.5D 表示生产者 | `src/perception/rm_perception/rm_elevation_map/`（新包） | 从点云/体素产出高程、坡度、粗糙度、**净空**图（ROS 话题形式） |
-| costmap 图层插件 | `src/nav/rm_navigation/rm_costmap_layers/`（新包） | 实现 `nav2_costmap_2d::Layer`：净空<车高→致命；坡度>阈值→代价↑/致命 |
-| （可选）2.5D 规划器 | `src/nav/rm_navigation/rm_planner_25d/`（新包） | 实现 `nav2_core::GlobalPlanner`：坡度相关的运动约束 |
+| 2.5D 表示生产者 | `src/rm_perception/rm_perception/rm_elevation_map/`（新包） | 从点云/体素产出高程、坡度、粗糙度、**净空**图（ROS 话题形式） |
+| costmap 图层插件 | `src/rm_nav/rm_navigation/rm_costmap_layers/`（新包） | 实现 `nav2_costmap_2d::Layer`：净空<车高→致命；坡度>阈值→代价↑/致命 |
+| （可选）2.5D 规划器 | `src/rm_nav/rm_navigation/rm_planner_25d/`（新包） | 实现 `nav2_core::GlobalPlanner`：坡度相关的运动约束 |
 
 #### ⑤ 最小可行路线（三步，可独立验收）
 
@@ -536,7 +536,7 @@ nav2 的扩展点（都是插件）：`nav2_costmap_2d::Layer` / `CostmapFilter`
   > 共用。mapping 后端（slam_toolbox / cartographer 在线建图 / cloud_accumulator）暂时仍在
   > `bringup_sim.launch.py` 内。
 
-> 平台外参已移至 `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/config/measurement_params_sim.yaml`；
+> 平台外参已移至 `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/config/measurement_params_sim.yaml`；
 > 真车配置与入口已归档至 `archive/reality_frozen/`。
 
 ---
@@ -581,17 +581,17 @@ nav2 的扩展点（都是插件）：`nav2_costmap_2d::Layer` / `CostmapFilter`
 
 | 路径 | 上游 | 性质 |
 |---|---|---|
-| `src/driver/rm_driver/livox_ros_driver2` | gitee SMBU-POLARBEAR（humble 分支） | 第三方 |
-| `src/localization/rm_localization/FAST_LIO` | **github.com/William-kk985/FAST_LIO** | **自有 fork**（含本地适配 + ikd-Tree 扁平化） |
-| `src/localization/rm_localization/point_lio` | **github.com/William-kk985/Point-LIO** | **自有 fork** |
-| `src/nav/rm_navigation/teb_local_planner` | rst-tu-dortmund/teb_local_planner | 第三方 |
-| `src/nav/rm_navigation/costmap_converter` | LihanChen2004/costmap_converter | 第三方 |
+| `src/rm_driver/rm_driver/livox_ros_driver2` | gitee SMBU-POLARBEAR（humble 分支） | 第三方 |
+| `src/rm_localization/rm_localization/FAST_LIO` | **github.com/William-kk985/FAST_LIO** | **自有 fork**（含本地适配 + ikd-Tree 扁平化） |
+| `src/rm_localization/rm_localization/point_lio` | **github.com/William-kk985/Point-LIO** | **自有 fork** |
+| `src/rm_nav/rm_navigation/teb_local_planner` | rst-tu-dortmund/teb_local_planner | 第三方 |
+| `src/rm_nav/rm_navigation/costmap_converter` | LihanChen2004/costmap_converter | 第三方 |
 | `third_party/fast_lio` | hku-mars/FAST_LIO | 原版参考 |
 | `third_party/point_lio` | hku-mars/Point-LIO | 原版参考 |
 | `third_party/cartographer` | cartographer-project/cartographer | 原版参考 |
 | `third_party/nav2` | ros-navigation/navigation2 (humble) | 原版参考 |
 
-> 内嵌源码（无 .git，随主仓提交）：`src/localization/rm_localization/slam_toolbox`、`src/localization/rm_localization/cartographer_ros`。
+> 内嵌源码（无 .git，随主仓提交）：`src/rm_localization/rm_localization/slam_toolbox`、`src/rm_localization/rm_localization/cartographer_ros`。
 
 ---
 
@@ -616,7 +616,7 @@ tools/
 tools/scripts/control/start_sentinel.sh                      # 默认 RMUL2026 + mapping + fastlio
 tools/scripts/control/start_sentinel.sh -w RMUC -m nav --lio pointlio
 # 选导航测试目标点前先验证可达性（避免目标点被墙隔开导致规划失败）
-/usr/bin/python3 tools/check_map_reachable.py --map src/bringup/rm_nav_bringup/map/RMUL.yaml --start 0 0 --goal 1.68 3.44
+/usr/bin/python3 tools/check_map_reachable.py --map src/rm_bringup/rm_nav_bringup/map/RMUL.yaml --start 0 0 --goal 1.68 3.44
 # 或手动
 source install/setup.bash
 ros2 launch rm_nav_bringup bringup_sim.launch.py world:=RMUL2026 mode:=mapping lio:=fastlio
@@ -808,9 +808,9 @@ tools/scripts/control/start_sentinel.sh
 | 槽位 | 参数 | 现有实现 | 对应包 / 节点 | 生效条件 |
 |---|---|---|---|---|
 | **场景形态** | `mode` | `mapping` 纯建图 / `slam_nav` 边建边导 / `nav` 先建后导 | — | 必填 |
-| **里程计** | `lio` | `fastlio` / `pointlio` / **`small_point_lio`**（2026-10-05 新增）/ `none` / **`cartographer`（全包）** | `src/localization/rm_localization/FAST_LIO`、`point_lio`、**`small_point_lio`**（vendored `Yancey2023/small_point_lio`@`688d75c`，MIT）；`none` 需外部提供 odom/TF；`cartographer` = 同一个 cartographer 兼任里程计源（`mapper`/`localization` 槽被跳过，lua `cartographer_lio*.lua`）。**`small_point_lio` 自己直发 `odom→base_link` ⇒ 不起 `lio_tf_adapter`**；契约、实测与回退见 `docs/lio_slots.md` | 全形态。<br>✅ **`small_point_lio` 状态（2026-10-05 第三批更新）**：**离线已调参（跟得住了）+ 全栈已跑通**（`lio:=small_point_lio localization:=amcl nav:=rpp spin_speed:=0.0`：P0 回归 **PASS / SUCCEEDED 74.0 s**，RTF 0.74、`/odom` 7.3 Hz、TF 链连续；与 `lio:=fastlio` 同命令对照逐项同量级，唯一 `odom→base_link` 发布者、`lio_tf_adapter` 未启动）。⚠️ **仍未验**：全栈里的**逐点轨迹精度**（`/odom` vs `/odom_ground_truth`）、`spin_speed≠0`、其它场地/目标点/重定位槽组合、`mode:=mapping|slam_nav`；调参只在**一条 bag** 上做过 ⇒ 详见 `docs/lio_slots.md` §5.7~**§5.9**、§9 |
-| **在线建图** | `mapper` | `slam_toolbox` / `cartographer` | `src/localization/rm_localization/slam_toolbox`（async）、`cartographer_ros`（+ `cartographer_occupancy_grid_node`） | `mapping` / `slam_nav` |
-| **重定位** | `localization` | `amcl` / `slam_toolbox`(纯定位) / `icp` | `nav2_amcl`(+`map_server`)、`slam_toolbox`(localization)、`src/localization/rm_localization/icp_registration` | 仅 `nav` |
+| **里程计** | `lio` | `fastlio` / `pointlio` / **`small_point_lio`**（2026-10-05 新增）/ `none` / **`cartographer`（全包）** | `src/rm_localization/rm_localization/FAST_LIO`、`point_lio`、**`small_point_lio`**（vendored `Yancey2023/small_point_lio`@`688d75c`，MIT）；`none` 需外部提供 odom/TF；`cartographer` = 同一个 cartographer 兼任里程计源（`mapper`/`localization` 槽被跳过，lua `cartographer_lio*.lua`）。**`small_point_lio` 自己直发 `odom→base_link` ⇒ 不起 `lio_tf_adapter`**；契约、实测与回退见 `docs/lio_slots.md` | 全形态。<br>✅ **`small_point_lio` 状态（2026-10-05 第三批更新）**：**离线已调参（跟得住了）+ 全栈已跑通**（`lio:=small_point_lio localization:=amcl nav:=rpp spin_speed:=0.0`：P0 回归 **PASS / SUCCEEDED 74.0 s**，RTF 0.74、`/odom` 7.3 Hz、TF 链连续；与 `lio:=fastlio` 同命令对照逐项同量级，唯一 `odom→base_link` 发布者、`lio_tf_adapter` 未启动）。⚠️ **仍未验**：全栈里的**逐点轨迹精度**（`/odom` vs `/odom_ground_truth`）、`spin_speed≠0`、其它场地/目标点/重定位槽组合、`mode:=mapping|slam_nav`；调参只在**一条 bag** 上做过 ⇒ 详见 `docs/lio_slots.md` §5.7~**§5.9**、§9 |
+| **在线建图** | `mapper` | `slam_toolbox` / `cartographer` | `src/rm_localization/rm_localization/slam_toolbox`（async）、`cartographer_ros`（+ `cartographer_occupancy_grid_node`） | `mapping` / `slam_nav` |
+| **重定位** | `localization` | `amcl` / `slam_toolbox`(纯定位) / `icp` | `nav2_amcl`(+`map_server`)、`slam_toolbox`(localization)、`src/rm_localization/rm_localization/icp_registration` | 仅 `nav` |
 | **局部规划器** | `nav` | `rpp` / `dwb` / `teb` | `nav2_regulated_pure_pursuit_controller` / `nav2_dwb_controller` / `teb_local_planner`（+ `costmap_converter`） | `nav` / `slam_nav` |
 | **全局规划器** | —（固定） | `NavfnPlanner` | `nav2_navfn_planner` | 同上 |
 | **场地** | `world` | `RMUC` / `RMUL` / `RMUL2026` | `hzmi_rm_simulation` 世界 + `map/<world>.*` + `PCD/<world>.pcd` | 全形态 |
@@ -871,8 +871,8 @@ tools/scripts/control/start_sentinel.sh
 | `rm_simulation/hzmi_rm_simulation` | 仿真 | **3D 世界** | 世界/URDF/机器人 | — |
 | `rm_driver/livox_ros_driver2` | 驱动 | **3D 传感器** | 真机 3D 雷达 | — |
 | （第三方 apt）`spatio_temporal_voxel_layer` | 导航 | **2.5D** | 3D 体素 → 2D 代价投影 | 现成的 2.5D 环节；**已做成可切换槽位**：`global_obstacle:=stvl`(默认) / `scan` / `none` |
-| **（空缺）** | 感知 | **2.5D** | 高程/坡度/净空图 | 待建 `src/perception/rm_perception/rm_elevation_map/` |
-| **（空缺）** | 导航 | **2.5D** | 把高程/净空变成代价 | 待建 `src/nav/rm_navigation/rm_costmap_layers/` |
+| **（空缺）** | 感知 | **2.5D** | 高程/坡度/净空图 | 待建 `src/rm_perception/rm_perception/rm_elevation_map/` |
+| **（空缺）** | 导航 | **2.5D** | 把高程/净空变成代价 | 待建 `src/rm_nav/rm_navigation/rm_costmap_layers/` |
 | `tools/pcd_to_grid_map.py` | 工具 | **3D→2D（离线）** | 点云切层投影成栅格 | — |
 | `tools/check_map_reachable.py` | 工具 | **2D** | 连通域/选点 | — |
 | `rm_nav_bringup` | 装配 | 维度无关 | launch/总装 | 谁在岗由 `mode` 决定 |
@@ -936,7 +936,7 @@ tools/scripts/control/start_sentinel.sh
 
 ## 三、资产可用性矩阵（决定组合"能不能真跑"）
 
-| 资产（`src/bringup/rm_nav_bringup/`） | RMUC | RMUL | RMUL2026 | 谁消费 |
+| 资产（`src/rm_bringup/rm_nav_bringup/`） | RMUC | RMUL | RMUL2026 | 谁消费 |
 |---|---|---|---|---|
 | `map/<w>.pgm` + `.yaml` | ✅ 577×301 | ✅ 272×210 | ⚠️ 240×169（**含幽灵墙**，见 §五） | `localization:=amcl`（经 `map_server`） |
 | `map/<w>.posegraph` | ✅ 13.7 MB | ✅ 13.8 MB | ❌ **缺** | `localization:=slam_toolbox` |
@@ -985,7 +985,7 @@ tools/scripts/control/start_sentinel.sh
 | 里程计 | **带回环的 LIO**：LIO-SAM / GLIM / hdl_graph_slam | 3D 地图也全局一致（见 `docs/rm_algorithm_catalog.md`） |
 | 全局规划 | `SmacPlanner2D` / `SmacPlannerHybrid` | 支持运动学约束 |
 | 局部规划 | `MPPI` | 现代采样式，鲁棒 |
-| 感知/表示 | **2.5D 高程/坡度/净空图层**（`src/perception/rm_perception/rm_elevation_map/` + `src/nav/rm_navigation/rm_costmap_layers/`） | 上坡/下坡/隧道场景（见 architecture §3.2.7） |
+| 感知/表示 | **2.5D 高程/坡度/净空图层**（`src/rm_perception/rm_perception/rm_elevation_map/` + `src/rm_nav/rm_navigation/rm_costmap_layers/`） | 上坡/下坡/隧道场景（见 architecture §3.2.7） |
 | 任务 | **云台瞄准规划**（2–3 DOF） | 哨兵场景真正需要 3D 的地方 |
 | 退化测试 | `cmd_vel` 延迟/丢包注入、打滑注入、点云离群点注入 | 选型阶段筛"谁在退化条件下还能活" |
 
@@ -1060,8 +1060,8 @@ CustomMsg QoS 背压、`use_sim_time` 键名漏引号、上游 nav2 丢弃 `tran
 | A 建图/定位 | cartographer 建图/纯定位、slam_toolbox 建图/定位、ICP 重定位、AMCL | 否 | `mode` / `mapper` / `localization` / `lio` |
 | B 规划控制 | rpp / dwb / teb | 否（teb 需调参） | `nav:=` |
 | C 障碍表示（**最接近维度体验**） | local: `scan`(2D 单线) / `cloud`(3D 点云直投) / `both`；global: `stvl`(**3D 体素**) / `scan` / `none` | 否 | `local_obstacle` / `global_obstacle` |
-| D 维度 | 高度带(2.5D) → 坡度/台阶层(2.5D+) → 3D 图层 → 3D 规划器 | 前两项否，后两项是 | 参数 / `src/nav/rm_navigation/rm_costmap_layers/` |
-| E 感知 | 雷达-only → +相机（检测/瞄准） | 是（新包） | `src/perception/rm_perception/rm_camera_detect/` |
+| D 维度 | 高度带(2.5D) → 坡度/台阶层(2.5D+) → 3D 图层 → 3D 规划器 | 前两项否，后两项是 | 参数 / `src/rm_nav/rm_navigation/rm_costmap_layers/` |
+| E 感知 | 雷达-only → +相机（检测/瞄准） | 是（新包） | `src/rm_perception/rm_perception/rm_camera_detect/` |
 | F 运动学 | 小陀螺 on/off、云台解耦 | 否 | `spin_speed` |
 
 **关键洞察：想体验"3D/2.5D"其实大部分不需要新代码**
@@ -1228,7 +1228,7 @@ python3 tools/scripts/regress/compare_regress_snapshots.py --markdown
 | 「Release 真生效」的独立佐证 | gicp `[status]` 的 `align=` **13~17 ms**（PCL 后端）—— 同数据 `-O0` 时代是 370~480 ms（`docs/build_optimization.md` §2.2 台架值 369.9 → 11.3 ms） |
 | launch 参数（5 次逐字一致） | `world:=RMUL2026 mode:=nav lio:=fastlio nav:=mppi planner:=smac2d spin_speed:=0.0 nav_rviz:=False localization:=<五选一>` |
 | 回归命令（5 次逐字一致） | `python3 tools/scripts/regress/nav_smoke_regression.py --goal -1.0 2.0 --localization <NAME>`（工具默认 `--settle 3.0`、`--yaw auto` ⇒ 与 §9.1 协议一致） |
-| launch 文件版本（5 次同一份） | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py` 的 mtime = 13:52:54，**早于**首次起栈 13:55:34，且窗口内未再改动 ⇒ 5 次用的是同一版本（该份已含并行 agent 新增的 `lio:=small_point_lio` 槽**选项**；本测量一律走 `lio:=fastlio`，不受影响） |
+| launch 文件版本（5 次同一份） | `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py` 的 mtime = 13:52:54，**早于**首次起栈 13:55:34，且窗口内未再改动 ⇒ 5 次用的是同一版本（该份已含并行 agent 新增的 `lio:=small_point_lio` 槽**选项**；本测量一律走 `lio:=fastlio`，不受影响） |
 | 串行纪律 | 5 次**各自重启整个栈**；逐份 launch 日志核对：每次只启动**一个**定位进程（gicp 两次 = `gicp_registration_node`，amcl = `amcl`，beluga = `amcl_node`，icp = `icp_registration_node`）⇒ 同一时刻只有一个 `map→odom` 发布者 |
 | 收尾 | 每次向 launch 的**进程组**发 SIGINT → 等 20 s → SIGKILL 兜底 → `pgrep -af 'gzserver\|gzclient\|ros2 launch\|nav2\|fastlio'` 复查**无残留**；每次 SIGINT 的时刻都落在该次回归结束**之后 ≤1 s**（见 9.2.4），即所有进程退出/重启都发生在测量窗口之外 |
 | 机器负载 | loadavg(1min) 2.57~4.64（28 核）；5 次期间**没有任何 colcon 编译**（`log/latest_build/events.log` 全程未被写：阶段 0 记录的"未写秒数"从 123 s 单调增到 405 s） |
@@ -1293,7 +1293,7 @@ python3 tools/scripts/regress/compare_regress_snapshots.py --markdown
    自己注入 ⇒ 不改任何 YAML、也不用 `git checkout`**（`gicp` 槽位不注入 ⇒ 保持节点默认 `pcl`；
    见 `docs/localization_slots.md` §1 的"一槽位一行"表 + 实现细节脚注）。
    （历史：2026-10-05 当时还没有这个槽位，测量时是把
-   `src/localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml` 的 `backend: "pcl"`
+   `src/rm_localization/rm_localization/gicp_registration/config/gicp_registration_sim.yaml` 的 `backend: "pcl"`
    临时改成 `"small_gicp"`（`--symlink-install` ⇒ 免编译即生效）、跑完 `git checkout` 还原，
    当时快照记录的方法也是 `gicp` —— 两条路的代码路径完全相同，故下面数字仍然有效；
    该做法已由 `2c42339`（2026-10-05 同日）简化。）accuracy 同级（0.00230 vs 0.00226 m²）、
@@ -1427,10 +1427,10 @@ python3 tools/scripts/regress/compare_regress_snapshots.py --last 5 --markdown  
 
 | 选项 | 状态 | 代码位置 | 体验看点 / 判据 |
 |---|---|---|---|
-| `fastlio` | ✅ 默认，已跑通 | `src/localization/rm_localization/FAST_LIO`（子模块） | 基线；看 `/odom` 频率、漂移、对 IMU 初始化的依赖 |
-| `pointlio` | ✅ 可用，待体验 | `src/localization/rm_localization/point_lio` | 与 FAST-LIO 对比：建图质量、退化场景（长走廊）鲁棒性 |
+| `fastlio` | ✅ 默认，已跑通 | `src/rm_localization/rm_localization/FAST_LIO`（子模块） | 基线；看 `/odom` 频率、漂移、对 IMU 初始化的依赖 |
+| `pointlio` | ✅ 可用，待体验 | `src/rm_localization/rm_localization/point_lio` | 与 FAST-LIO 对比：建图质量、退化场景（长走廊）鲁棒性 |
 | `none` | ✅ 语义槽位 | —（需外部提供 odom/TF，如轮速） | 体验"纯轮式里程计"的下限 |
-| `cartographer` | ✅ 全包形态 | `src/localization/rm_localization/cartographer{,_ros}` | **兼任里程计源**：跳过 `mapper` 与 `localization`；`mode:=nav` 时用 `map/<world>.pbstream` 纯定位。**不发 `/odom` 话题 ⇒ `nav:=teb` 不适用** |
+| `cartographer` | ✅ 全包形态 | `src/rm_localization/rm_localization/cartographer{,_ros}` | **兼任里程计源**：跳过 `mapper` 与 `localization`；`mode:=nav` 时用 `map/<world>.pbstream` 纯定位。**不发 `/odom` 话题 ⇒ `nav:=teb` 不适用** |
 
 **A1 在线建图（谁造 `/map`）—— 入口 `mapper:=`（仅 `mode:=mapping`）**
 
@@ -1457,7 +1457,7 @@ python3 tools/scripts/regress/compare_regress_snapshots.py --last 5 --markdown  
 |---|---|---|---|
 | `rpp` | ✅ 默认，已跑通 | nav2 `nav2_regulated_pure_pursuit_controller` | 平滑、参数少；窄缝/动态障碍表现 |
 | `dwb` | ✅ 实现（nav2 自带）+ `nav2_params_sim_dwb.yaml` | nav2 | 局部避障更稳；参数多；与 RPP 对比震荡与通过率 |
-| `teb` | ✅ 包在（`teb_local_planner` + `costmap_converter`） | `src/nav/rm_navigation/teb_local_planner` | 时间最优轨迹、支持倒车/全向；**调参成本最高**；`lio:=cartographer` 下不可用 |
+| `teb` | ✅ 包在（`teb_local_planner` + `costmap_converter`） | `src/rm_nav/rm_navigation/teb_local_planner` | 时间最优轨迹、支持倒车/全向；**调参成本最高**；`lio:=cartographer` 下不可用 |
 
 > 相关可单独玩的组件：`velocity_smoother`（加速度/加加速度约束）、`behavior_server`（backup/spin/wait）、
 > `costmap_converter`（障碍多边形化，TEB 的依赖，可单独观察其输出）。
@@ -1481,7 +1481,7 @@ python3 tools/scripts/regress/compare_regress_snapshots.py --last 5 --markdown  
 |---|---|---|---|
 | 2D 栅格 | nav2 costmap（`static/obstacle/inflation`） | ✅ | 参数 |
 | **2.5D 高度带** | `min/max_obstacle_height` 过滤 | ✅ 已用 | 参数（区分"横梁/高台"与"地面可越障"） |
-| **2.5D+ 坡度/台阶层** | 局部坡度/台阶高度 → costmap 一层或减速触发 | ❌ 待写 | `src/nav/rm_navigation/rm_costmap_layers/`（接口现成） |
+| **2.5D+ 坡度/台阶层** | 局部坡度/台阶高度 → costmap 一层或减速触发 | ❌ 待写 | `src/rm_nav/rm_navigation/rm_costmap_layers/`（接口现成） |
 | **3D 体素层** | `stvl_layer` | ✅ **已具备** | 见轴 C ⇒ **体验 3D 的最低成本入口** |
 | **3D→2D 切层投影（离线）** | PCD 切层/投影成 2D 图 | ✅ 工具在 | `tools/scripts/mapping/pcd_to_grid_map.py`、`docs/3d_to_2d_survey.md` |
 | 高程/净空图 | `rm_elevation_map` | ❌ 未来槽位 | 新包 |
@@ -1537,9 +1537,9 @@ python3 tools/scripts/regress/compare_regress_snapshots.py --last 5 --markdown  
 | 优先级 | 事项 | 落点 |
 |---|---|---|
 | ★ | **P0 回归**（看门狗 + 无头目标点 + 四跳命令链断言） | `tools/scripts/`（把每次体验压到 1 分钟） |
-| ★★ | 2.5D 坡度/台阶层 | `src/nav/rm_navigation/rm_costmap_layers/` |
-| ★★ | 相机数据流 + 云台 2DOF（契约先行） | `src/perception/rm_perception/rm_camera_detect/` |
-| ★★★ | 高程/净空图 | `src/perception/rm_perception/rm_elevation_map/` |
+| ★★ | 2.5D 坡度/台阶层 | `src/rm_nav/rm_navigation/rm_costmap_layers/` |
+| ★★ | 相机数据流 + 云台 2DOF（契约先行） | `src/rm_perception/rm_perception/rm_camera_detect/` |
+| ★★★ | 高程/净空图 | `src/rm_perception/rm_perception/rm_elevation_map/` |
 | ★★★ | 3D 规划器插件 | 新包（nav2 插件接口 2D，最贵） |
 
 ## 6. P0 回归怎么用（一条命令出结论）
@@ -1602,7 +1602,7 @@ python3 tools/scripts/regress/nav_smoke_regression.py --skip-goal      # 只体�
 1. **上游确权完成**：<https://github.com/Yancey2023/small_point_lio>，**MIT**（`LICENSE.txt` + GitHub API
    `license.spdx_id = MIT` + `package.xml <license>MIT</license>` 三者一致），pin commit
    **`688d75cfa780049ae532e5100ca64f46ad8b1a93`**（分支 `ros2`，2026-08-31 "fix bugs"；**上游没有 tag**）。
-   MIT 允许 vendored 再分发 ⇒ **已落地** `src/localization/rm_localization/small_point_lio/`（不是 `third_party/`，
+   MIT 允许 vendored 再分发 ⇒ **已落地** `src/rm_localization/rm_localization/small_point_lio/`（不是 `third_party/`，
    那里有 `COLCON_IGNORE`），并登记进 `THIRD_PARTY_NOTICES.md`。
 2. **输入契约不需要"适配器节点"**：上游原生支持 `lidar_type: livox_custom_msg`，吃的正是我们仿真
    `/livox/lidar` 那路 **`livox_ros_driver2/msg/CustomMsg`**。之前担心的 `tag`/`timestamp` 字段门槛
@@ -1640,7 +1640,7 @@ python3 tools/scripts/regress/nav_smoke_regression.py --skip-goal      # 只体�
    （0.42 vs 0.59 m）。另在 bag 的**另外两个时间窗**（40~70 s、90~120 s）独立复测，
    长度分别是参照的 **1.09× / 1.15×**、ATE **0.30 / 0.24 m**（FAST-LIO 那两个窗口是 0.37 / 0.38 m）
    ⇒ **不是只对第一个窗口过拟合**。
-   新参数文件 = `src/localization/rm_localization/small_point_lio/config/mid360_sim_tuned.yaml`，
+   新参数文件 = `src/rm_localization/rm_localization/small_point_lio/config/mid360_sim_tuned.yaml`，
    `bringup_sim.launch.py` 的 `lio:=small_point_lio` 分支已改读它（回退只需改回一行，§8）。
    ✅ **全栈闭环已跑通（同日第三批，见 §5.9）**：Gazebo + nav2 + AMCL 下 P0 回归 **PASS**
    （`--goal -1.0 2.0`，SUCCEEDED 74.0 s / recoveries=4），RTF **0.74**、`/odom` **7.3 Hz**、
@@ -1675,14 +1675,14 @@ python3 tools/scripts/regress/nav_smoke_regression.py --skip-goal      # 只体�
 | 依赖 | **Eigen3 + OpenMP + rclcpp/rclcpp_components/rclpy + sensor_msgs/geometry_msgs/nav_msgs + tf2_ros/tf2_geometry_msgs + std_srvs**；**可选** `livox_ros_driver2`（`find_package(... QUIET)`，找到就定义 `HAVE_LIVOX_DRIVER`）；**没有 PCL、没有 GTSAM、没有 Ceres、没有 TBB**（`400097a5` "remove pcl dependency"；`target_link_libraries` 里那个 `${PCL_LIBRARIES}` 是空变量） | 上游 `CMakeLists.txt`、`package.xml` |
 | 构建口径 | C++20、`-march=native -ffast-math -fno-math-errno`、OpenMP、PCH；`CMAKE_BUILD_TYPE` 未设时自设 `Release` | 上游 `CMakeLists.txt` |
 | 算法 | ESKF + **iVox** 增量体素图、逐点平面更新（最近 5 点、协方差最小特征向量当法向），**无 ikd-Tree、无 scan-to-map ICP、无回环、无 PGO** | `estimator.cpp`、`small_ivox.h`（详见 `docs/cod_nav_2026_deep_dive.md` §A3） |
-| 我们的构建实测 | `HAVE_LIVOX_DRIVER` **已定义**（本仓 `src/driver/rm_driver/livox_ros_driver2` 在 AMENT_PREFIX_PATH 里）；编译旗标 `-O3 -DNDEBUG -march=native -ffast-math -fopenmp -std=gnu++20` | `log/latest_build/small_point_lio/stdout_stderr.log`、`build/small_point_lio/compile_commands.json` |
+| 我们的构建实测 | `HAVE_LIVOX_DRIVER` **已定义**（本仓 `src/rm_driver/rm_driver/livox_ros_driver2` 在 AMENT_PREFIX_PATH 里）；编译旗标 `-O3 -DNDEBUG -march=native -ffast-math -fopenmp -std=gnu++20` | `log/latest_build/small_point_lio/stdout_stderr.log`、`build/small_point_lio/compile_commands.json` |
 
 clone 命令（可复现）：
 
 ```bash
 git clone https://github.com/Yancey2023/small_point_lio.git /tmp/spl
 git -C /tmp/spl checkout 688d75cfa780049ae532e5100ca64f46ad8b1a93
-rsync -a --exclude='.git' /tmp/spl/ src/localization/rm_localization/small_point_lio/   # 与 third_party/small_gicp 同一形态：去 .git
+rsync -a --exclude='.git' /tmp/spl/ src/rm_localization/rm_localization/small_point_lio/   # 与 third_party/small_gicp 同一形态：去 .git
 ```
 
 ---
@@ -1714,7 +1714,7 @@ rsync -a --exclude='.git' /tmp/spl/ src/localization/rm_localization/small_point
 
 ### 2.2 "我们实际发什么"的证据（不是推测）
 
-- **源码**：`src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`
+- **源码**：`src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`
   （`p.offset_time = 0` 在 :267；`timebase` 全文件只在 :127 的一句日志字符串里出现 ⇒ **确实没赋值**）。
 - **实录音 bag**（`.tmp_bags/ret4`，sqlite3 + `deserialize_message` 直接读）：
   - `/livox/lidar/pointcloud` = `sensor_msgs/PointCloud2`，`frame_id=livox_frame`，字段只有
@@ -2287,7 +2287,7 @@ python3 tools/scripts/regress/nav_smoke_regression.py --goal -1.0 2.0 \
 - **不改默认值** ⇒ 什么都不用做，`lio` 仍是 `fastlio`（本槽位所有改动都在 `lio:=small_point_lio` 分支内）；
 - 单次回退：去掉 `lio:=small_point_lio`（或显式 `lio:=fastlio`）；
 - **【最常用】把本槽位退回"上游默认滤波参数"**：把
-  `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:153`（`small_point_lio_params = _PackageShareFile(...)`
+  `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py:153`（`small_point_lio_params = _PackageShareFile(...)`
   那一处）的 `'mid360_sim_tuned.yaml'` 改回 `'mid360_sim.yaml'`（**一行**；
   两个文件都还在，`mid360_sim.yaml` 未被修改）。
   退回后**它会重新变成"跟不住"**（30 m 级、且不可重复），所以这只用于对照实验；
@@ -2295,7 +2295,7 @@ python3 tools/scripts/regress/nav_smoke_regression.py --goal -1.0 2.0 \
   退回后又变成"缺任何一个新槽位的包 ⇒ **所有**组合都起不来"。一般**不要**退这一条；
 - 只想临时试别的参数：不改文件，直接在 `ros2 run` 上手传（见 `mid360_sim_tuned.yaml` 头部注释）；
 - 整体回退：`git revert <本次提交>`（新增包是独立目录，删掉即可，不留残留）；
-- 若怀疑是那个 `timebase` 补丁：把 `src/localization/rm_localization/small_point_lio/src/lidar_adapter/livox_custom_msg.h`
+- 若怀疑是那个 `timebase` 补丁：把 `src/rm_localization/rm_localization/small_point_lio/src/lidar_adapter/livox_custom_msg.h`
   恢复成上游原版并重编 —— 但那样它会**静默不出 odom**（§5.3），所以正确顺序是"先改仿真插件补 `timebase`"。
 
 ## 9. 未验证清单（**没有**做、也不该假装做了的）
@@ -2666,7 +2666,7 @@ ros2 topic echo /gicp_registration/converged         # false ⇒ 本帧未采纳
 - beluga 侧是 **clamp**：`min_range_ = max(scan->range_min, laser_min_range)`、
   `max_range_ = min(scan->range_max, laser_max_range)`（`beluga_ros/include/beluga_ros/laser_scan.hpp:55-61` @2.1.1）；
 - 本仓 `/scan` 由 `pointcloud_to_laserscan` 产生，`range_min: 0.05` / `range_max: 10.0`
-  （`src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`）；
+  （`src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`）；
 - 于是默认 `0.0` ⇒ `max(0.05, 0.0) = 0.05` = `scan.range_min`，**与 nav2 的 `-1.0` 逐字等价**；
   `100.0` ⇒ `min(10.0, 100.0) = 10.0` = `scan.range_max`，与 nav2（`ldata.range_max = min(scan.range_max, 100)`）一致；
 - 上游自己的参考参数文件 `beluga_example/params/default.ros2.yaml` **也不写 `laser_min_range`**（同为默认 0.0）——
@@ -2807,7 +2807,7 @@ lifecycle_manager 的安全网）；② 这个 abort 只发生在**进程收尾*
 
 | 进程 / include | respawn 取值 | 出处（file:line） |
 |---|---|---|
-| Gazebo / 感知 / 桥接等（`start_rm_simulation`、imu 互补滤波、地面分割、p2l、LIO+adapter、`fake_vel_transform`、建图 RViz） | **不设**（= 无 respawn） | `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py`（全文件无 `respawn`）、`bringup_sim.launch.py:271-300`、`:600-690` |
+| Gazebo / 感知 / 桥接等（`start_rm_simulation`、imu 互补滤波、地面分割、p2l、LIO+adapter、`fake_vel_transform`、建图 RViz） | **不设**（= 无 respawn） | `src/rm_simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py`（全文件无 `respawn`）、`bringup_sim.launch.py:271-300`、`:600-690` |
 | `localization_beluga_launch.py`（include 本体） | 父层**没传** `use_respawn`（`launch_arguments` 里没有该键） | `bringup_sim.launch.py:446-458` |
 | ↳ `map_server` | `respawn=False` | `localization_beluga_launch.py:199`（`respawn=use_respawn`）+ `:168`（本 launch 自带默认 `False`） |
 | ↳ **`amcl_node`（beluga）** | **`respawn=False`** ← 关键 | `localization_beluga_launch.py:212` + `:168` |
@@ -3009,10 +3009,10 @@ ros2 pkg prefix beluga_amcl                                     # 自检：应�
 ```
 ```bash
 # (B) 源码（仅当要改 beluga 本体 / 要 pin 一个更新的 commit）
-#   放到 colcon **会**构建的位置：src/localization/rm_localization/beluga/
+#   放到 colcon **会**构建的位置：src/rm_localization/rm_localization/beluga/
 #   ⚠️ third_party/ 下有 COLCON_IGNORE ⇒ 放那里 colcon 不会构建
-git -C src/localization/rm_localization clone https://github.com/Ekumen-OS/beluga.git
-git -C src/localization/rm_localization/beluga checkout b06f9060ed6d38d3559b4d05368f5fbe74c6594f   # = 2.1.1
+git -C src/rm_localization/rm_localization clone https://github.com/Ekumen-OS/beluga.git
+git -C src/rm_localization/rm_localization/beluga checkout b06f9060ed6d38d3559b4d05368f5fbe74c6594f   # = 2.1.1
 sudo apt install libeigen3-dev libhdf5-dev librange-v3-dev libtbb-dev ros-humble-sophus
 colcon build --symlink-install --packages-up-to beluga_amcl
 ```
@@ -3138,7 +3138,7 @@ python3 tools/scripts/diag/record_tf_monotonic.py
 > · **`beluga`** —— apt 装 `ros-humble-beluga-amcl` 2.1.1（Humble 官方二进制，**不 vendor 代码、不新增算法包**），
 >   走的正是原计划那条"沿用 AMCL 参数语义做 A/B"的路（同名参数 + 兄弟参数文件），
 >   把"接口兼容"落实成了逐键映射表 ⇒ 细节见 **§1.2**。
-> · **`gicp`** —— **新包** `src/localization/rm_localization/gicp_registration/`，**不是**原计划那条"在 `icp_registration` 内换后端"：
+> · **`gicp`** —— **新包** `src/rm_localization/rm_localization/gicp_registration/`，**不是**原计划那条"在 `icp_registration` 内换后端"：
 >   理由是 icp 槽要保留 ICP 原样，好做 AMCL / ICP / GICP 的 A/B ⇒ 细节见 **§1.1**。
 > · **`small_gicp`** —— **同日、同包，但自己占一个槽位值 `localization:=small_gicp`**
 >   （不再只是"`gicp` 槽背后的一个 `backend` 参数"）：体验者从槽位表里直接选，**实现细节由 launch 注入**。
@@ -3149,7 +3149,7 @@ python3 tools/scripts/diag/record_tf_monotonic.py
 ## 3. 新增一个重定位槽的**标准三步**（与 planner/controller 槽同构）
 
 1. `bringup_sim.launch.py` 的 `localization` `choices` 加一项 + 写对应 launch 分支（Node + 参数文件）；
-2. 参数文件放 `src/localization/rm_localization/<pkg>/config/`，并保证**只发 `map→odom`**（绝不碰 `odom→base_link`）；
+2. 参数文件放 `src/rm_localization/rm_localization/<pkg>/config/`，并保证**只发 `map→odom`**（绝不碰 `odom→base_link`）；
 3. `colcon build --symlink-install --packages-select <pkg>`（**新文件/新包必须 build**，否则 install 里没有 → 启动报找不到文件）。
 
 ## 4. A/B 协议（怎么比才公平）
@@ -3177,7 +3177,7 @@ python3 tools/scripts/diag/record_tf_monotonic.py
 |---|---|---|
 | **先试 `icp`** | 用现成入口跑 `localization:=icp`（资产与接线已核：节点 `icp_registration_node`、参数 `icp_registration_sim.yaml`、资产 `PCD/RMUL2026.pcd`） | 与刚调优的 AMCL 直接 A/B，看 `map→odom` 跳变与到达精度 |
 | **`slam_toolbox` 暂缓** | **保留入口与代码，暂不实现/不试** | 用户判断：项目偏老、担心以后跟不上赛场。**记录一条客观补充**：它的**更新率并不低**（`transform_publish_period` 可到 0.02 s = 50 Hz），真正的短板是 ① 要长期维护一份 `.posegraph` 资产 ② **全局重定位弱**（依赖初值）③ 维护节奏慢。⇒ 若以后要"随便摆 + 高更新率"，**优先考虑 `scan_context`（全局检索）+ GICP（连续型现代实现）** 这条组合，而不是回头用 slam_toolbox |
-| **`gicp` 已落地**（2026-10-05） | 新包 `src/localization/rm_localization/gicp_registration/` + `localization:=gicp` 槽（choices 加一项 + launch 分支，与 icp 同 `IfCondition` 形态、同资产 `PCD/<world>.pcd`） | 与"用现代实现"的取向一致；**独立包**而非改 `icp_registration` ⇒ icp 后端保持原样，形成 AMCL / ICP / GICP 三方 A/B。细节、参数核实、资产实测见 §1.1 |
+| **`gicp` 已落地**（2026-10-05） | 新包 `src/rm_localization/rm_localization/gicp_registration/` + `localization:=gicp` 槽（choices 加一项 + launch 分支，与 icp 同 `IfCondition` 形态、同资产 `PCD/<world>.pcd`） | 与"用现代实现"的取向一致；**独立包**而非改 `icp_registration` ⇒ icp 后端保持原样，形成 AMCL / ICP / GICP 三方 A/B。细节、参数核实、资产实测见 §1.1 |
 | **`beluga` 已落地**（2026-10-05） | 新槽位值 `localization:=beluga` + 新 launch `rm_navigation/launch/localization_beluga_launch.py` + 兄弟参数文件 `rm_navigation/params/nav2_params_sim_beluga.yaml`；**装 apt 包 `ros-humble-beluga-amcl` 2.1.1（= 上游 commit `b06f906…`，Apache-2.0），不 vendor 代码** | 取向是"用现代实现做 A/B"：beluga 与 nav2 amcl 同名同义参数 + 同 lifecycle 形态 ⇒ 是**最干净的一对对照**（连 §九 的 5 个调参键都同名）。参数集非超集 ⇒ 用兄弟文件而不是复用 base（静默失效键问题）。细节/映射表/未验证项见 §1.2 |
 | **goal checker 改位置-only**（2026-10-05） | 四个 controller 槽文件（`nav2_params_sim_controller_{rpp,dwb,teb,mppi}.yaml`）的 `general_goal_checker.plugin`：`SimpleGoalChecker` → **`PositionGoalChecker`**，只留 `xy_goal_tolerance: 0.25`（删掉 `yaw_goal_tolerance`），别名 `general_goal_checker` 与 `stateful: True` 不变 | 全向车（mecanum）**没有"车头"概念** ⇒ 终点只约束位置；顺带消除"位置到了但朝向过不了 → progress checker 判失败 → 反复恢复 → ABORT"这一失败模式。已核已装 nav2 **1.1.20**：`share/nav2_controller/plugins.xml` 有该类、`libposition_goal_checker.so` 导出其符号，且该插件**只声明** `xy_goal_tolerance` / `stateful`（`yaw_goal_tolerance`、`path_length_tolerance` 在 1.1.20 的该插件里不存在 ⇒ 写了是静默失效，故删除） |
 
@@ -3309,8 +3309,8 @@ python3 tools/scripts/diag/record_tf_monotonic.py
 
 ## 2. 契约表（逐字段对齐 linefit 节点）
 
-参照实现：`src/perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation_ros/src/ground_segmentation_node.cc`
-新实现：`src/perception/rm_perception/patchwork_ground_segmentation/src/patchwork_ground_segmentation_node.cpp`
+参照实现：`src/rm_perception/rm_perception/linefit_ground_segementation_ros2/linefit_ground_segmentation_ros/src/ground_segmentation_node.cc`
+新实现：`src/rm_perception/rm_perception/patchwork_ground_segmentation/src/patchwork_ground_segmentation_node.cpp`
 
 | 契约项 | `ground:=linefit` | `ground:=patchwork` | 一致? |
 |---|---|---|---|
@@ -3337,7 +3337,7 @@ linefit 节点**无条件**构造 `tf2_ros::Buffer` + `TransformListener`；patc
 
 ## 3. 参数表（每个默认值的来源都写清楚）
 
-参数文件：`src/perception/rm_perception/patchwork_ground_segmentation/config/ground_segmentation_sim.yaml`（31 个键）。
+参数文件：`src/rm_perception/rm_perception/patchwork_ground_segmentation/config/ground_segmentation_sim.yaml`（31 个键）。
 来源标注四档：**[上游默认]** = 上游 `patchwork::Params()` 构造函数字面值 · **[上游 ROS]** = 上游 `ros/launch/patchworkpp.launch.py` 里写的值（= COD 实际用的那组）· **[本仓实测]** = 我们量出来的 · **[本仓决定]** = 拍的值 + 理由。
 
 | 键 | 我们的默认 | 上游默认 | 上游 ROS/COD | 来源与理由 |
@@ -3451,7 +3451,7 @@ $ ros2 launch rm_nav_bringup bringup_sim.launch.py --show-args
 ### 4.3 互斥真值表（**不是 grep**，是把 LaunchDescription 真跑出来求值 condition）
 
 ```text
-$ python3 src/perception/rm_perception/patchwork_ground_segmentation/bench/verify_ground_slot.py
+$ python3 src/rm_perception/rm_perception/patchwork_ground_segmentation/bench/verify_ground_slot.py
 LaunchDescription 来源: install/rm_nav_bringup/share/rm_nav_bringup/launch/bringup_sim.launch.py
 
 == ground:=linefit ==
@@ -3502,7 +3502,7 @@ ros2 topic hz /ground_segmentation/segmentation_time_ms   # patchwork 的每帧�
 
 ## 5. 离线 A/B（同一批点、逐点比对）
 
-台架：`src/perception/rm_perception/patchwork_ground_segmentation/bench/ground_seg_ab.cpp`
+台架：`src/rm_perception/rm_perception/patchwork_ground_segmentation/bench/ground_seg_ab.cpp`
 （把**同一份点集**先后喂给 linefit 库与 Patchwork++ 库 ⇒ 不存在"两次回放不同帧"的噪声；
 两侧参数默认值 = 两边节点正在用的参数文件的值）
 
@@ -3591,9 +3591,9 @@ ros2 topic hz /ground_segmentation/segmentation_time_ms   # patchwork 的每帧�
 `nav_rviz:=False`、结束时发零 Twist 停车、只录 `/livox/lidar/pointcloud` 供离线复用）。
 
 ```bash
-bash src/perception/rm_perception/patchwork_ground_segmentation/bench/ground_slot_smoke.sh \
+bash src/rm_perception/rm_perception/patchwork_ground_segmentation/bench/ground_slot_smoke.sh \
   --ground patchwork --tag pw --domain 91 --out-dir .tmp_ground_ab/smoke_pw
-bash src/perception/rm_perception/patchwork_ground_segmentation/bench/ground_slot_smoke.sh \
+bash src/rm_perception/rm_perception/patchwork_ground_segmentation/bench/ground_slot_smoke.sh \
   --ground linefit   --tag lf --domain 92 --out-dir .tmp_ground_ab/smoke_lf
 ```
 
@@ -3706,7 +3706,7 @@ bash src/perception/rm_perception/patchwork_ground_segmentation/bench/ground_slo
 | 粒度 | 怎么做 |
 |---|---|
 | 只回退本次 A/B | 省略 `ground:=`（或写 `ground:=linefit`）——**现有链路一个字节都没变**，不需要改任何文件 |
-| 回退整个特性 | `git revert <本 commit>`；或手工删掉：`declare_ground_cmd` 一行 + `ground` condition 一行 + `bringup_patchwork_ground_segmentation_node` 一段 + `_SLOT_ALTERNATIVES` 里那一行；再删 `src/perception/rm_perception/patchwork_ground_segmentation/` 整个包 |
+| 回退整个特性 | `git revert <本 commit>`；或手工删掉：`declare_ground_cmd` 一行 + `ground` condition 一行 + `bringup_patchwork_ground_segmentation_node` 一段 + `_SLOT_ALTERNATIVES` 里那一行；再删 `src/rm_perception/rm_perception/patchwork_ground_segmentation/` 整个包 |
 | 只回退 `th_dist` | 把 `config/ground_segmentation_sim.yaml` 的 `th_dist` 改回 `0.125`（= 上游默认）⇒ 坡面更好、**0.15 m 矮墙会从 `/scan` 消失**（§3.1） |
 | 上游代码本身 | 不需要"回退"：vendored 源码**没有本地修改**，逐文件 `diff` 应为空（见 §1.3） |
 
@@ -3751,7 +3751,7 @@ bash src/perception/rm_perception/patchwork_ground_segmentation/bench/ground_slo
 ### 10.2 修法：判据下沉到**地面分割节点之后**，只降不升
 
 新增 header-only 判据库（**无节点、无话题**）：
-`src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/low_terrain_classifier.hpp`
+`src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/low_terrain_classifier.hpp`
 + ROS 接线层 `traversability_ros.hpp`。两个地面分割槽位**都**接上（`ground:=linefit` 与 `ground:=patchwork`），
 在各自的 `segment()` 之后调用一次：
 
@@ -3776,7 +3776,7 @@ bash src/perception/rm_perception/patchwork_ground_segmentation/bench/ground_slo
 
 ### 10.3 阈值真源（**单一真源**，别在别处写第二份）
 
-`src/bringup/rm_nav_bringup/config/traversability_criteria.yaml`。它同时被：
+`src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml`。它同时被：
 
 | 谁 | 怎么读 | 键 |
 |---|---|---|
@@ -3855,7 +3855,7 @@ patchwork 在平地/倒角的假障碍率（4.3% vs 12.0%）与 CPU（0.41 ms vs
 
 ## 11. 缺陷 ②：`pointcloud_to_laserscan` 的高度带（本次修复）
 
-**改动**：`src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`
+**改动**：`src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml`
 `max_height: 0.1 → 1.0`（`min_height: −1.0` **不动**）。
 `target_frame: ""` ⇒ z 过滤发生在**点云自带帧**（livox_frame，离地 0.226 m）⇒ 离地换算 = `z + 0.226`：
 
@@ -3916,7 +3916,7 @@ tools/scripts/mapping/map_archive.sh info --name RMUC2026_v3      # 核对 world
 
 # ③ 3D 点云 → 2D 先验图（**判据与实时链路同一份 YAML**；窗口与现有图对齐）
 python3 tools/scripts/mapping/pcd_to_nav2_map.py \\
-  --pcd src/bringup/rm_nav_bringup/PCD/RMUC2026_v3.pcd \\
+  --pcd src/rm_bringup/rm_nav_bringup/PCD/RMUC2026_v3.pcd \\
   --out .tmp_cache/hzmap2d/RMUC2026_v3 \\
   --bbox -24.8 -8.92 -3.6 2.3 \\
   --json .tmp_cache/hzmap2d/RMUC2026_v3.json --png .tmp_cache/hzmap2d/RMUC2026_v3.png
@@ -3947,7 +3947,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \\
 
 ```bash
 # 旧图 vs 新图，同一口径（真值 = RMUC2026.stl → 0.05 m 高度图）
-python3 tools/scripts/regress/verify_low_terrain.py --map src/bringup/rm_nav_bringup/map/RMUC2026.yaml \\
+python3 tools/scripts/regress/verify_low_terrain.py --map src/rm_bringup/rm_nav_bringup/map/RMUC2026.yaml \\
     --label old --json .tmp_lowterrain/verify_old.json --png .tmp_lowterrain/verify_old.png
 python3 tools/scripts/regress/verify_low_terrain.py --map .tmp_cache/hzmap2d/RMUC2026_v3.yaml \\
     --label new --json .tmp_lowterrain/verify_new.json --png .tmp_lowterrain/verify_new.png
@@ -4001,7 +4001,7 @@ bash tools/scripts/localization/run_nav_smoke_regress.sh --tag lt_reg_user    --
 | p2l 高度带（缺陷 ②） | `laserscan_params.yaml` 的 `max_height` 改回 `0.1` | 0.40 m 以上几何重新从 `/scan` 消失（§11 表） |
 | `ground` 槽位 | 本来就是 `linefit`（没改）；要试另一个词就 `ground:=patchwork` | 见 §10.5 |
 | `map_yaml` 参数 | 不传 = 完全等于旧行为（默认值 = `map/<world>.yaml`） | 无 |
-| 整个特性 | `git revert <commit>`（3~6 个 commit，见 `git log --oneline`）；或删 `src/perception/rm_perception/rm_ground_traversability/` 并去掉两个节点的 include/依赖 | 回到 2026-10-06 的行为 |
+| 整个特性 | `git revert <commit>`（3~6 个 commit，见 `git log --oneline`）；或删 `src/rm_perception/rm_perception/rm_ground_traversability/` 并去掉两个节点的 include/依赖 | 回到 2026-10-06 的行为 |
 
 
 

@@ -28,7 +28,7 @@ def world_to_px(x, y, res, ox, oy, H):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--map', default=os.path.join(os.environ.get('HOME', ''), 'HzMi_rmsimulation',
-                                                  'src/bringup/rm_nav_bringup/map/RMUC2027_v2.yaml'))
+                                                  'src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.yaml'))
     ap.add_argument('--out', default='/tmp/plan.png')
     ap.add_argument('--seconds', type=float, default=6.0)
     a = ap.parse_args()

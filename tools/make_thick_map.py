@@ -4,7 +4,7 @@
 用法：
     python3 tools/make_thick_map.py --cells 1        # 加粗 1 格（5 cm）
     python3 tools/make_thick_map.py --cells 2        # 加粗 2 格
-产物：src/bringup/rm_nav_bringup/map/RMUC2027_v2_thickN.pgm + .yaml，并生成对比预览 PNG
+产物：src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2_thickN.pgm + .yaml，并生成对比预览 PNG
 """
 import argparse, os, shutil
 import numpy as np
@@ -12,7 +12,7 @@ import yaml
 from PIL import Image
 from scipy.ndimage import binary_dilation
 
-MAP_DIR = 'src/bringup/rm_nav_bringup/map'
+MAP_DIR = 'src/rm_bringup/rm_nav_bringup/map'
 SRC_YAML = os.path.join(MAP_DIR, 'RMUC2027_v2.yaml')
 
 

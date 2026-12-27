@@ -34,7 +34,7 @@
   python3 tools/scripts/mapping/accumulate_pcd_gt.py \
       --bag third_party/eval_data/capture_map2027/bag/raw --pose-source gt \
       --spawn 5.90 2.72 0.132 0.0 \
-      --out src/bringup/rm_nav_bringup/PCD/RMUC2027_gt.pcd \
+      --out src/rm_bringup/rm_nav_bringup/PCD/RMUC2027_gt.pcd \
       --poses-out /tmp/rmuc2027_gt_poses.jsonl
 """
 from __future__ import annotations

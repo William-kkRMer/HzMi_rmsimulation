@@ -210,9 +210,9 @@ patchwork 点云 ┴→ mask_builder → /plan_mask(OccupancyGrid)
 
 ### 10.1 编译（2026-12-27 起已并入主工作空间）
 
-zlio 源码已搬到 `src/localization/zlio/`（`frontend` / `backend` /
+zlio 源码已搬到 `src/rm_localization/zlio/`（`frontend` / `backend` /
 `localization_interfaces` / `bringup`）；不再需要 `.tmp_cache/zlio_ws` 独立工作空间。
-zlio 自带的 livox 驱动副本已去掉，复用本仓 `src/driver/rm_driver/livox_ros_driver2`。
+zlio 自带的 livox 驱动副本已去掉，复用本仓 `src/rm_driver/rm_driver/livox_ros_driver2`。
 
 ```bash
 colcon build --symlink-install --packages-select \
@@ -306,7 +306,7 @@ Kastar: ok=197 / fail=451            ← 失败率 70%（变差，见下）
 ⇒ z-localization 认为"点云采集结束时刻 = 0"，与 IMU 差 30 s+ ⇒ 每帧都判
 `LiDAR and IMU time difference exceeds the allowed input latency` 并丢弃。
 
-**修复**（我们自己的插件，`src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`）：
+**修复**（我们自己的插件，`src/rm_simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`）：
 
 ```cpp
 pp_livox.timebase = static_cast<uint64_t>(sim_time.sec) * 1000000000ULL +
@@ -370,7 +370,7 @@ pp_livox.timebase = static_cast<uint64_t>(sim_time.sec) * 1000000000ULL +
 
 ## 14. `localization:=zlio` 一体化启动（2026-11-07）
 
-新增 `src/bringup/rm_nav_bringup/launch/bringup_zlio.launch.py`：
+新增 `src/rm_bringup/rm_nav_bringup/launch/bringup_zlio.launch.py`：
 
 ```
 livox(CustomMsg, timebase 已修) + IMU
@@ -1078,7 +1078,7 @@ TF  : map→base_link = (-0.013, 0.074, 0.009)      ← 与出生点一致
 
 
 > 本文是「我们这套导航到底怎么跑、和 T-DT 差在哪」的完整说明。
-> 所有数字来自本仓库实测日志，参数来自 `src/nav/rm_navigation/rm_navigation/params/`。
+> 所有数字来自本仓库实测日志，参数来自 `src/rm_nav/rm_navigation/rm_navigation/params/`。
 
 ---
 
@@ -1444,7 +1444,7 @@ Gazebo(RMUC2027) ── /livox/lidar(CustomMsg, 逐点 offset_time) ─┐
 ### 来源：`tdt_side_by_side.md` —— 逐步骤代码对照
 
 
-> 生成时间：2026-11-08。左边是 `third_party/tdt-nav-kit`（上游原版），右边是 `src/nav/rm_tdt_planner` / `src/nav/rm_tdt_local_controller`（我们）。
+> 生成时间：2026-11-08。左边是 `third_party/tdt-nav-kit`（上游原版），右边是 `src/rm_nav/rm_tdt_planner` / `src/rm_nav/rm_tdt_local_controller`（我们）。
 > 所有"差异行数"都是 `diff` 实测。
 
 ## 0. 先看结论：算法核心**逐字节相同**
@@ -1543,7 +1543,7 @@ Gazebo(RMUC2027) ── /livox/lidar(CustomMsg, 逐点 offset_time) ─┐
 ### 来源：`side_by_side_two_columns.md` —— 左右两列对照（逐阶段 + 行号）
 
 
-> 2026-11-08。左 = `third_party/tdt-nav-kit`；右 = `src/nav/rm_tdt_planner` / `src/nav/rm_tdt_local_controller`。
+> 2026-11-08。左 = `third_party/tdt-nav-kit`；右 = `src/rm_nav/rm_tdt_planner` / `src/rm_nav/rm_tdt_local_controller`。
 > 判定：**同** = 同一份代码；**等价** = 调用序列相同、实现不同；**不同** = 行为不同。
 
 ## A. 全局规划（14 阶段）
@@ -2692,7 +2692,7 @@ controller_server ──/cmd_vel_nav──► velocity_smoother ──/cmd_vel�
 只改一处即可：
 
 ```yaml
-# src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml
+# src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_base.yaml
 velocity_smoother:
   ros__parameters:
     max_velocity: [1.2, 1.2, 2.0]
@@ -2881,7 +2881,7 @@ track: s=0.00/0.25 v=0.01 La=0.60 剩 0.25 m     ← 末端减速正常
 
 ## 0. 三条链各自"消费什么"
 
-| | T-DT 上游 (`third_party/tdt-nav-kit`) | zlio 上游 (`src/localization/zlio`) | 我们（当前在跑） |
+| | T-DT 上游 (`third_party/tdt-nav-kit`) | zlio 上游 (`src/rm_localization/zlio`) | 我们（当前在跑） |
 |---|---|---|---|
 | 输入 | **一张 PNG 文件** + 起终点坐标 | `/livox/lidar` + `/livox/imu` | 仿真传感器 → zlio → nav2 |
 | 触发 | `main()` 里 1000 次随机测试 | ROS 回调 | ROS action（`navigate_to_pose`） |
@@ -2894,7 +2894,7 @@ track: s=0.00/0.25 v=0.01 La=0.60 剩 0.25 m     ← 末端减速正常
 ### 1.1 源码
 
 ```
-$ git diff -- src/localization/zlio/frontend/apps/node.cpp
+$ git diff -- src/rm_localization/zlio/frontend/apps/node.cpp
  M src/frontend/apps/node.cpp          # +6 行（一条 init 诊断日志）
 ```
 
@@ -3045,7 +3045,7 @@ cv::Mat map = cv::imread("../images/rmuc2025.png", cv::IMREAD_GRAYSCALE);
 > - **我们(前)** = 接入 T-DT 之前的 nav2 原生栈（本仓库仍保留 `nav2_params_sim_*` 各套）
 > - **我们(今)** = 当前链（`planner:=tdt` + `nav:=rm_tdt_local`）
 >   - 障碍层三选一：`mask_impl:=mask | terrain | rogmap`
->   - **ROGMap 已 vendor 到 `src/vendor/rog_map`（LGPL-3.0-or-later，见 NOTICE）并以静态库链进规划器**，
+>   - **ROGMap 已 vendor 到 `src/rm_vendor/rog_map`（LGPL-3.0-or-later，见 NOTICE）并以静态库链进规划器**，
 >     `use_rog_map:=true` 时进程内构造 + `MapRegistry` 逐格查询
 
 ---
@@ -3362,7 +3362,7 @@ velocity_smoother[3,3,3] → /cmd_vel → fake_vel_transform → /cmd_vel_chassi
 
 | 项 | 变化 |
 |---|---|
-| 障碍层 | 从 terrain_layer 改为 **ROGMap 进程内嵌入**（`src/vendor/rog_map`，LGPL-3.0-or-later，已 vendor） |
+| 障碍层 | 从 terrain_layer 改为 **ROGMap 进程内嵌入**（`src/rm_vendor/rog_map`，LGPL-3.0-or-later，已 vendor） |
 | STVL | **关闭**（两张 costmap 都移除），避免与 ROGMap 双份计算 |
 | 负障碍 | **新增**：在 ROGMap 的 ProjectionLayer 内加 8 邻域高度差判据（BIT 列为 future work） |
 | 恢复闭环 | **新增**：规划器内 FSM，3 个触发（T1 无进度 / T2 连续失败 / T3 跟踪误差） |
@@ -3846,7 +3846,7 @@ ros2 run rm_tdt_planner mask_builder --ros-args -p width:=560 -p height:=313 \
 
 # 终端 B：整套 T-DT
 ros2 launch rm_nav_bringup bringup_sim.launch.py sim_backend:=classic world:=RMUC2027 map_name:=RMUC2027_v2 \
-  mode:=nav map_yaml:=$PWD/src/bringup/rm_nav_bringup/map/RMUC2027_v2.yaml localization:=beluga lio:=small_point_lio \
+  mode:=nav map_yaml:=$PWD/src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.yaml localization:=beluga lio:=small_point_lio \
   nav:=rm_tdt_local planner:=tdt ground:=patchwork robot:=chassis spin_speed:=0.0 gui:=True
 
 # 终端 C：发目标
@@ -4055,10 +4055,10 @@ ros2 service call /navigate_to_pose/_action/cancel_goal ...   # 或直接 Ctrl-C
 
 ## 3. 改动清单（一个包 + 两条话题 + 控制器订阅）
 
-### 3.1 新建 `src/nav/rm_tdt_planner/`（nav2 planner 插件）
+### 3.1 新建 `src/rm_nav/rm_tdt_planner/`（nav2 planner 插件）
 
 ```
-package.xml / CMakeLists.txt        nav2_core + Eigen + C++20；依赖 src/nav/rm_mpc_controller/src/tdt
+package.xml / CMakeLists.txt        nav2_core + Eigen + C++20；依赖 src/rm_nav/rm_mpc_controller/src/tdt
 src/planner.cpp
   configure(): 读参数（use_inflation、min_dilation_m、cost_weight、车速/加速度上限）
   createPlan(start, goal):
@@ -4230,7 +4230,7 @@ colcon build --symlink-install --packages-select rm_plan_msgs rm_tdt_planner rm_
 # 3) 跑（另开终端起 mask_builder）
 ros2 run rm_tdt_planner mask_builder --ros-args -p width:=560 -p height:=313 -p origin_x:=-19.9 -p origin_y:=-8.89
 ros2 launch rm_nav_bringup bringup_sim.launch.py sim_backend:=classic world:=RMUC2027 map_name:=RMUC2027_v2 \
-  mode:=nav map_yaml:=$PWD/src/bringup/rm_nav_bringup/map/RMUC2027_v2.yaml localization:=beluga lio:=small_point_lio \
+  mode:=nav map_yaml:=$PWD/src/rm_bringup/rm_nav_bringup/map/RMUC2027_v2.yaml localization:=beluga lio:=small_point_lio \
   nav:=rm_mpc planner:=tdt ground:=patchwork robot:=chassis spin_speed:=0.0 gui:=True
 ```
 
@@ -5140,7 +5140,7 @@ small_point_lio/           ← ★ LIO 就是它：**仓库内自带目录，不
 1. **`rmul2026` 的 LIO = `small_point_lio`，分支里没有 `FAST_LIO/` 目录** ⇒ **2026 路线不用 FAST-LIO**（FAST-LIO 只留在 `master`/2025 那套）；
 2. 该分支**没有 `.gitmodules`**（我抓 `.../rmul2026/.gitmodules` 得 404），而 `master` 有 4 个 submodule（patchwork-plusplus、pcd2pgm、pb_omni_pid_pursuit_controller、pb_nav2_plugins）⇒ **2026 是一次"做减法"的重构**：去掉地面分割（改高度带）、去掉先验图与全部重定位（纯在线 lifelong）、去掉 pb_omni（改 MPPI）、去掉 patchwork++/pcd2pgm/pb_nav2_plugins。**整个工作区只剩 5 个包**（上面 5 个目录）；
 3. 他们 2026 的文档主要在 **`CLAUDE.md`（5.3 KB）**，`README.md` 只有 1.1 KB ⇒ 想看他们的设计意图，读 `CLAUDE.md`；
-4. **我们的最短对齐路径**：我们工作区**已经有 Point-LIO**（`src/localization/rm_localization/point_lio`，槽位 `lio:=pointlio`）——`small_point_lio` 属同一族（名字即 "Small Point-LIO"），所以**先用 `lio:=pointlio` 做等效验证，零引入成本**；确有效益再考虑 vendor 他们的 `small_point_lio`（那是 P3，且要先看它的 license 与依赖）。
+4. **我们的最短对齐路径**：我们工作区**已经有 Point-LIO**（`src/rm_localization/rm_localization/point_lio`，槽位 `lio:=pointlio`）——`small_point_lio` 属同一族（名字即 "Small Point-LIO"），所以**先用 `lio:=pointlio` 做等效验证，零引入成本**；确有效益再考虑 vendor 他们的 `small_point_lio`（那是 P3，且要先看它的 license 与依赖）。
 5. 顺带修正一条认知：**"2026 架构"不能整体照搬** —— 它同时**砍掉了重定位**（`map→odom` 静态）和**地面分割**，这两条在我们这里是资产（四种重定位可选、linefit 可测），**只借它做加法的部分（裁剪盒/STVL 双图/MPPI/Smac/SG 平滑）**。
 
 ---
@@ -5246,7 +5246,7 @@ COD 2026 去掉 patchwork++/地面分割的原因（有据）：① 2026 改由*
 ### E3. `small_point_lio`：**要，且提升为 `lio` 槽位的同级取值**
 目标形态：`lio: = fastlio | pointlio | **smallpointlio** | none | cartographer`（与 fastlio/pointlio 同级，可 A/B）。
 落地清单（P3）：
-1. 代码位置：`src/localization/rm_localization/small_point_lio`（上游 <https://github.com/Yancey2023/small_point_lio>，MIT，分支 `ros2`；**不要放 `third_party/`**，那里有 `COLCON_IGNORE` 不会被构建）；
+1. 代码位置：`src/rm_localization/rm_localization/small_point_lio`（上游 <https://github.com/Yancey2023/small_point_lio>，MIT，分支 `ros2`；**不要放 `third_party/`**，那里有 `COLCON_IGNORE` 不会被构建）；
 2. TF 契约：它直接发 `odom→base_link` ⇒ 与 fastlio 的 `camera_init→body` + `lio_tf_adapter` 路径不同，launch 里必须**按槽位切换**（选 smallpointlio 时不经 adapter）；
 3. **硬门槛（必须先解决）**：其 PointCloud2 适配器要求点云带 `tag`(uint8) 与 `timestamp`(float64, 秒) 字段（`src/lidar_adapter/livox_pointcloud2.h`，只保留 `(tag & 0b00111111)==0`），并硬编码 `frame_id/child_frame_id = odom/base_link`；我们的仿真点云没有这两个字段 ⇒ 需要写一个**适配器节点**补 `tag=0` 与**逐点 timestamp**（逐点时间正是 Point-LIO 系的价值所在，必须从我们雷达插件的扫描时序/CSV 图案里合成，不能简单全填同一时间）；
 4. 配置：`mid360_sim.yaml`（`lidar_type: livox_pointcloud2`、`map_resolution` 与 `save_pcd` 要改掉他们的 0.5/编译期写死路径）；
@@ -5301,7 +5301,7 @@ COD 2026 去掉 patchwork++/地面分割的原因（有据）：① 2026 改由*
 
 ## H. D3-① 实施记录：`planner:=smac2d` 槽位（2026-09-26，已提交）
 
-**提交**：`d4e662b`（master 已推送）。**改动 2 个文件**：`src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py`（+18/−1）、新增 `src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_rpp_smac2d.yaml`（435 行）。
+**提交**：`d4e662b`（master 已推送）。**改动 2 个文件**：`src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py`（+18/−1）、新增 `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_rpp_smac2d.yaml`（435 行）。
 **默认未变**：`planner` 默认 `navfn` ⇒ 解析出的 params 路径与改动前**完全相同**（用 `importlib` 加载 launch、对六种 `nav × planner` 组合实测过）⇒ **现有已验证路径零影响**。
 
 **新 yaml 的单变量保证**：与 `nav2_params_sim_rpp.yaml` 的 `diff -u` **只有 1 个 hunk**（整段落在 `planner_server` 内）。
@@ -5338,7 +5338,7 @@ python3 tools/scripts/regress/nav_smoke_regression.py --goal 2.0 -2.5
 
 > 起因：车可能**开进** inflation/内切带后卡死（planner 把起点当障碍、controller 报无效控制）。Step 1 已把
 > `robot_radius` 从 0.40 改回 0.22（commit `dc03e11`）。本节核查"改回之后，恢复链是否真的会救场"。
-> 引用行号：params = `src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_rpp.yaml`（**step 1 之后**的行号）；
+> 引用行号：params = `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_rpp.yaml`（**step 1 之后**的行号）；
 > `N2/xxx` = `third_party/nav2/nav2_mppi_controller` 等**同版本 1.1.20** 源码。
 
 ### I.1 我们实际加载的是哪棵 BT
@@ -5491,7 +5491,7 @@ ros2 service call /delete_entity gazebo_msgs/srv/DeleteEntity "{name: tmp_obstac
 | ② | **组合 = 文件夹里有没有这个文件** | 新加一个 nav/planner 忘了补文件 ⇒ launch 直接报 `nav2_params_sim_x.yaml` 不存在；补了又要把 400 行抄一遍 |
 | ③ | **A/B 对照无法保证"只差一个变量"** | 8 份副本会各自漂移，做 planner/controller A/B 时说不清差异是不是来自"唯一变量" |
 
-### J.2 新结构（文件清单，都在 `src/nav/rm_navigation/rm_navigation/params/`）
+### J.2 新结构（文件清单，都在 `src/rm_nav/rm_navigation/rm_navigation/params/`）
 
 | 文件 | 内容 | 谁选它 |
 |---|---|---|
@@ -5605,7 +5605,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py world:=RMUL2026 mode:=nav local
   ```
   回滚后 launch 回到"单文件 `nav2_params_sim_<nav>[_smac2d].yaml`"，旧参数文件一直都在；
   `install/` 里多出来的 7 个符号链接无害（`--symlink-install` 产物，不属于 git 内容）。
-  只想临时回到旧行为（不提交）：`git checkout <旧提交> -- src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py src/nav/rm_navigation/rm_navigation/launch/`。
+  只想临时回到旧行为（不提交）：`git checkout <旧提交> -- src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py src/rm_nav/rm_navigation/rm_navigation/launch/`。
 
 ### J.7 以后怎么加一个 planner / controller（只加一个文件）
 
@@ -5686,13 +5686,13 @@ python3 tools/scripts/diag/record_tf_monotonic.py     # map→odom 单调性/跳
 | **SLAMc** | `.../cod_bringup/params/mapper_params_online_async.yaml`（他们的 slam_toolbox） |
 | **FVTc** | `third_party/cod_nav_2026/src/fake_vel_transform/src/fake_vel_transform.cpp` |
 | **WE** | `third_party/cod_nav_2026/src/waypoint_editor/` |
-| **R** / **D** / **T** | `src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_{rpp,dwb,teb}.yaml` |
-| **NAV** | `src/nav/rm_navigation/rm_navigation/launch/navigation_launch.py` |
-| **BP** | `src/nav/rm_navigation/rm_navigation/launch/bringup_rm_navigation.py` |
-| **LAUNCH** | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py` |
-| **FVT** / **FVTC** | `src/nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp` / `config/fake_vel_params.yaml` |
-| **P2L** | `src/perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml` |
-| **SLAMrm** | `src/nav/rm_navigation/rm_navigation/params/mapper_params_online_async.yaml` |
+| **R** / **D** / **T** | `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_{rpp,dwb,teb}.yaml` |
+| **NAV** | `src/rm_nav/rm_navigation/rm_navigation/launch/navigation_launch.py` |
+| **BP** | `src/rm_nav/rm_navigation/rm_navigation/launch/bringup_rm_navigation.py` |
+| **LAUNCH** | `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py` |
+| **FVT** / **FVTC** | `src/rm_nav/rm_navigation/fake_vel_transform/src/fake_vel_transform.cpp` / `config/fake_vel_params.yaml` |
+| **P2L** | `src/rm_perception/rm_perception/pointcloud_to_laserscan/config/laserscan_params.yaml` |
+| **SLAMrm** | `src/rm_nav/rm_navigation/rm_navigation/params/mapper_params_online_async.yaml` |
 | **N2/…** | `third_party/nav2/…`（≡ 本机 /opt/ros/humble 的 1.1.20） |
 
 N2 细则（全部相对 `third_party/nav2/`）：
@@ -5958,7 +5958,7 @@ N2 细则（全部相对 `third_party/nav2/`）：
 | `default_nav_through_poses_bt_xml` | `.../cod_bringup/.../navigate_through_poses_w_replanning_and_recovery.xml`（S:12） | 无 → 走 nav2 内置同名树 | ⚠️ | 同上 |
 | `plugin_lib_names`（长列表） | S:15-62（含 `nav2_smooth_path_action_bt_node`（S:18）、`nav2_goal_updater_node_bt_node`、`nav2_path_longer_on_approach_bt_node`（S:56）等） | R:69-100（无 `nav2_smooth_path_action_bt_node`、无 `nav2_goal_updated_controller_bt_node`、无 `nav2_path_longer_on_approach_bt_node`、无 `nav2_is_battery_charging_condition_bt_node`） | ⚠️ | 我们的列表够跑内置 `navigate_to_pose/through_poses`（含 `nav2_compute_path_through_poses_action_bt_node` R:71、`nav2_remove_passed_goals_action_bt_node` R:97、`nav2_navigate_through_poses_action_bt_node` R:95）⇒ **多点/through-poses 我们现成可用**；缺的只是 `SmoothPath`、`PathLongerOnApproach`、`GoalUpdatedController`、电池条件这几个我们树里用不到的 |
 | `ros__parameters` 之外的 `robot_state_publisher` 段 | S:456-458 | — | ❌ | 两个 launch 都不起 `robot_state_publisher`（SL:34-146、NL:111-193 无此节点）⇒ 惰性段 |
-| `waypoint_follower` 段 | S:460-469（`loop_rate 20`、`stop_on_failure false`、`wait_at_waypoint`、`waypoint_pause_duration 200`） | R/D/T **无此段**；但旧文件 `src/nav/rm_navigation/rm_navigation/params/nav2_params.yaml:347-355` **逐字相同**（含 200） | ⚠️ | 键名全真（`N2/wpf:37-42`、`N2/waw:46-56`）。**但 200 的单位是毫秒**（`N2/waw:78-81` `sleep_for(milliseconds(...))`）⇒ 只有 0.2 s，不是「停 2 秒」。见 §D |
+| `waypoint_follower` 段 | S:460-469（`loop_rate 20`、`stop_on_failure false`、`wait_at_waypoint`、`waypoint_pause_duration 200`） | R/D/T **无此段**；但旧文件 `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params.yaml:347-355` **逐字相同**（含 200） | ⚠️ | 键名全真（`N2/wpf:37-42`、`N2/waw:46-56`）。**但 200 的单位是毫秒**（`N2/waw:78-81` `sleep_for(milliseconds(...))`）⇒ 只有 0.2 s，不是「停 2 秒」。见 §D |
 
 **BT 树差异（他们 vs 内置 = 我们）**
 
@@ -6322,7 +6322,7 @@ ros2 service call /start_waypoint_following std_srvs/srv/Trigger
    - **连续穿越（推荐给「长目标分段」）** → `waypoint_through_nav2` + `NavigateThroughPoses`。理由：① 它天然就是「一串中间点 + 一个终点」的分段语义；② 我们的 BT 已经能跑（`nav2_compute_path_through_poses_action_bt_node` R:71、`nav2_remove_passed_goals_action_bt_node` R:97、`nav2_navigate_through_poses_action_bt_node` R:95）；③ 中间不停车，适合竞速式通过。
    - **拓扑航点（每个点要停下做动作/等待）** → `waypoint_to_nav2` + `FollowWaypoints`（`nav2_waypoint_follower`）。此时才需要 `waypoint_follower` 参数段。
 4. **必须注意的两个坑**：
-   - **`waypoint_pause_duration: 200` 的单位是毫秒**（`N2/waw:78-81`）⇒ 只停 **0.2 s**。若我们要「在每个拓扑点停 2 s 等机构动作」，要写 `2000`。我们已有这段（`src/nav/rm_navigation/rm_navigation/params/nav2_params.yaml:355`），但 **sim 变体 R/D/T 里没有** ⇒ 走默认值。
+   - **`waypoint_pause_duration: 200` 的单位是毫秒**（`N2/waw:78-81`）⇒ 只停 **0.2 s**。若我们要「在每个拓扑点停 2 s 等机构动作」，要写 `2000`。我们已有这段（`src/rm_nav/rm_navigation/rm_navigation/params/nav2_params.yaml:355`），但 **sim 变体 R/D/T 里没有** ⇒ 走默认值。
    - **`stop_on_failure: false`**（`S:464`，我们旧文件同）：某个航点失败会**静默跳到下一个**。对「长目标分段」这是危险的（缺一段仍算成功）；建议 `stop_on_failure: true`，并在上层用 `/follow_waypoints` 的 feedback 做断点续跑。
 5. **through-poses 的节奏**：官方 through-poses 树是 `RateController hz="0.333"`（`/opt/ros/humble/share/nav2_bt_navigator/behavior_trees/navigate_through_poses_w_replanning_and_recovery.xml:10`）⇒ **3 s 重规划一次**，而 `RemovePassedGoals radius="0.7"`（同文件 `:13`）把 0.7 m 内的点丢掉。我们的全局 costmap 是 `update_frequency 5.0`（R:241）⇒ 3 s 重规划对 5 Hz 图是浪费，若要多点激进行驶，应改自定义 BT 的 `hz`（他们 `BTTP:8` 用 3.0 Hz，可参考但要按我们 0.5 m/s 重调）。
 6. **落地清单（不改第三方代码）**：
@@ -6726,7 +6726,7 @@ Gitee：`https://gitee.com/api/v5/repos/codnavgation/cod_-rm2026_-navigation/com
 | 判定 | 内容 | 依据 |
 |---|---|---|
 | **不能直接融（硬门槛）** | `LivoxPointCloud2Adapter` 要求 `tag`(uint8) + `timestamp`(float64) 字段，否则迭代器构造失败；我们仿真 `/livox/lidar` 是 **CustomMsg**、`/livox/lidar/pointcloud` 是**普通 PointCloud2**（无这两个字段） | `livox_pointcloud2.h:25-37`；`docs/debug_fastlio_cartographer.md` §10.0 |
-| **不必融（同族已存在）** | 我们已有 `lio:=pointlio`——`src/localization/rm_localization/point_lio/`（仓库内已 checkout 的可编译源码，含 `CMakeLists.txt`/`config/`），其上游在 `.gitmodules` 里登记为 `https://github.com/William-kk985/Point-LIO.git`（即 hku-mars Point-LIO 的自有 fork）。`small_point_lio` 是**同一族**（Point-LIO）的工程提速版，**算法结论不会不同**，只是 CPU 开销不同 | `docs/algorithm_axes.md:48-54`；`.gitmodules`（`[submodule "src/localization/rm_localization/point_lio"]`）；`ls src/localization/rm_localization/point_lio/` |
+| **不必融（同族已存在）** | 我们已有 `lio:=pointlio`——`src/rm_localization/rm_localization/point_lio/`（仓库内已 checkout 的可编译源码，含 `CMakeLists.txt`/`config/`），其上游在 `.gitmodules` 里登记为 `https://github.com/William-kk985/Point-LIO.git`（即 hku-mars Point-LIO 的自有 fork）。`small_point_lio` 是**同一族**（Point-LIO）的工程提速版，**算法结论不会不同**，只是 CPU 开销不同 | `docs/algorithm_axes.md:48-54`；`.gitmodules`（`[submodule "src/rm_localization/rm_localization/point_lio"]`）；`ls src/rm_localization/rm_localization/point_lio/` |
 | **若真要融，三条路** | ① 编译期装 `livox_ros_driver2` 走 `livox_custom_msg` 适配器（`-DHAVE_LIVOX_DRIVER`）；② 给仿真点云**补 `tag`/`timestamp` 字段**（自研小节点，把 CustomMsg 转成带这两字段的 PointCloud2——**这与我们已修好的 CustomMsg 链路直接冲突，不建议**）；③ 只当参考实现读 | `small_point_lio_node.cpp:178-187`；`CMakeLists.txt`（`find_package(livox_ros_driver2 QUIET)`） |
 | **不该融的部分** | `save_pcd` 的落盘路径 = `ROOT_DIR + "/pcd/scan.pcd"` 且 `ROOT_DIR` 编译期写死源码目录；`map_resolution: 0.5` 比我们 0.05 粗 10 倍；**`twist ≡ 0`**（任何依赖 `/Odometry.twist` 的模块会读到 0） | `small_point_lio_node.cpp:31-51,90-96`；`config/mid360.yaml:25` |
 
@@ -6747,7 +6747,7 @@ COD 2026 换它，**有据可查的只有「速度」这一条**（README/帖标
 | E1 | **单点导航**：唯一发布者是 `tf2_ros static_transform_publisher`，节点名 `map_to_odom`，参数 `--x 0.0 --y 0.0 --z 0.05 --roll 0 --pitch 0 --yaw **-0.5** --frame-id map --child-frame-id odom` | `third_party/cod_nav_2026/src/cod_bringup/launch/singlenav_launch.py:67-89`（yaw 在 `:82-83`） | `nav_bringup/launch/nav.launch.py` 同款（<https://raw.githubusercontent.com/qza36/COD_NAV/rmul2026/nav_bringup/launch/nav.launch.py>） |
 | E2 | **多点导航（在线 SLAM）**：唯一发布者是同一个静态节点，但 `--yaw **0.0**`（z 仍 0.05） | `cod_bringup/launch/multiplenav_launch.py:95-116`（yaw 在 `:109-110`） | `nav_bringup/launch/slam.launch.py:101-120`（**yaw 0.0**，<https://raw.githubusercontent.com/qza36/COD_NAV/rmul2026/nav_bringup/launch/slam.launch.py>） |
 | E3 | 全仓只有 **3 处** `static_transform_publisher`：上面的 singlenav、multiplenav，以及 `small_point_lio/launch/small_point_lio.launch.py:24-45` 的 `base_link→livox_frame`（**而该 launch 从未被 cod_bringup 引用**，各 launch 是直接起 `small_point_lio_node`） | `grep -rn "static_transform_publisher" third_party/cod_nav_2026/src/`（3 命中） | `docs/cod_nav_2026_deep_dive.md:70`（该分支无 `.gitmodules`） |
-| E4 | `slam_toolbox` **结构上不可能**发 `map→odom`：`publishTransformLoop()` 第一行就是 `if (transform_publish_period == 0) { return; }`；而他们的参数正是 **`transform_publish_period: 0.0`** | `src/localization/rm_localization/slam_toolbox/src/slam_toolbox_common.cpp:251-259`（这是**本机同版本源码**，与我们/他们都在用的 slam_toolbox 一致）；他们的参数 `cod_bringup/params/mapper_params_online_async.yaml:30` | `nav_bringup/params/mapper_params_async.yaml` 同值（`docs/cod_nav_2026_deep_dive.md:119`） |
+| E4 | `slam_toolbox` **结构上不可能**发 `map→odom`：`publishTransformLoop()` 第一行就是 `if (transform_publish_period == 0) { return; }`；而他们的参数正是 **`transform_publish_period: 0.0`** | `src/rm_localization/rm_localization/slam_toolbox/src/slam_toolbox_common.cpp:251-259`（这是**本机同版本源码**，与我们/他们都在用的 slam_toolbox 一致）；他们的参数 `cod_bringup/params/mapper_params_online_async.yaml:30` | `nav_bringup/params/mapper_params_async.yaml` 同值（`docs/cod_nav_2026_deep_dive.md:119`） |
 | E5 | **没有 AMCL**：定位 launch 的 `lifecycle_nodes = ['map_server']`；`singlenav2_params.yaml` 从第 1 行 `bt_navigator:` 开始，**全文件无 `amcl:` 段** | `cod_bringup/launch/localization_launch.py:44`；`cod_bringup/params/singlenav2_params.yaml:1`（且 `grep -i amcl` 两套 params 均 0 命中） | `docs/cod_nav_2026_deep_dive.md:116-117`（对 GitHub 版同结论）；`632fbb4eb` 删除了 `nav2_params_amcl.yaml`、`carto.config.lua`、`map/*.pbstream` |
 | E6 | **launch 里没有任何初始位姿注入**：`singlenav_launch.py` 全文没有 `initialpose`、没有 `amcl_initial_pose`、没有 `map_start_pose` | `cod_bringup/launch/singlenav_launch.py`（154 行全文） | `docs/cod_nav_2026_deep_dive.md:123`（「`nav.launch.py` 并没有任何初始化位姿的东西」） |
 | E7 | `localization_launch.py` 默认地图 = **`cod_bringup/maps/rmul2026.yaml`**（Gitee 成品）；`singlenav2_params.yaml:360` 里的 `map_server.yaml_filename` 是一条**写死作者机器路径**的死值（`/home/cod-sentry/dyx_ws/...`），会被 launch 的 `map` 参数覆写 | `cod_bringup/launch/localization_launch.py:76-79`（default_value）与 `:56-58`（`param_substitutions` 把 `yaml_filename` 换成 `map_yaml_file`）；`singlenav2_params.yaml:355-360` | GitHub 版写死 `/home/cod-sentry/qza_ws/...`（`docs/cod_nav_2026_deep_dive.md:121`） |
@@ -6806,7 +6806,7 @@ BBS 帖 **1882897**《【RM2026-哨兵机器人导航、决策、自瞄、下位
 | # | 后果 | 机制（FACT） | 对我们的具体含义（INFERENCE，标出） |
 |---|---|---|---|
 | R1 | **`map` 系完全继承 LIO 的长期漂移；SLAM 的回环修正无法回头修正机器人位姿 ⇒ 漂移变成「地图畸变」** | 静态桥 ⇒ 机器人 map 位姿 ≡ LIO odom 位姿（`singlenav_launch.py:67-89` + `small_point_lio_node.cpp:78-99`）；slam_toolbox 的位姿图优化改了 `map_to_odom_`，但它**不发那条 TF**（`slam_toolbox_common.cpp:255-257`） | ⇒ 长距离跑动后，**方向/距离误差只能靠 `/map` 栅格不断重排来「吸收」**，表现为「地图在机器人脚下平移/旋转」。**推断**：这是他们能接受的原因之一——联盟赛场地小、单局时间短 |
-| R2 | **机器人必须从「先验图的位姿/朝向起点」出发**（单点模式）；否则整张图在 map 系里整体错位 | `singlenav_launch.py` 无任何 `initialpose`/`map_start_pose`（E6）；静态桥固定 `x=y=0, z=0.05, yaw=-0.5`（`:72-83`）；先验图 `origin [-1.756, -7.036, 0]`（`maps/rmul2026.yaml:4`） | ⇒ **对我们的先验图同样成立**：我们 `src/bringup/rm_nav_bringup/map/RMUL2026.yaml:4` 的 `origin` 是 **`[-2.2, -3.15, 0]`**，PGM 是 **249×173**（12.45 m × 8.65 m，本文实测）。若要用静态桥，机器人**必须**在「采集该图时的起点 + 朝向」启动，且 odom 的 yaw 零点要对齐 |
+| R2 | **机器人必须从「先验图的位姿/朝向起点」出发**（单点模式）；否则整张图在 map 系里整体错位 | `singlenav_launch.py` 无任何 `initialpose`/`map_start_pose`（E6）；静态桥固定 `x=y=0, z=0.05, yaw=-0.5`（`:72-83`）；先验图 `origin [-1.756, -7.036, 0]`（`maps/rmul2026.yaml:4`） | ⇒ **对我们的先验图同样成立**：我们 `src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml:4` 的 `origin` 是 **`[-2.2, -3.15, 0]`**，PGM 是 **249×173**（12.45 m × 8.65 m，本文实测）。若要用静态桥，机器人**必须**在「采集该图时的起点 + 朝向」启动，且 odom 的 yaw 零点要对齐 |
 | R3 | **`yaw -0.5` 与地图 `origin` 的关系无法从仓库自证** | `maps/rmul2026.yaml:4` 的 `origin` 第三项是 **0**（原点处朝向 = map 系 +x）；静态桥给 `odom→map` 之前先转 **-0.5 rad（≈-28.6°）**（`singlenav_launch.py:82-83`，全仓无注释） | **推断**：该 -0.5 是**手工标定常量**，用于补偿「先验图并非从 `origin` 处 yaw=0 起飞」或「场地摆放朝向」；因为**成品是单点模式**（用先验图），而**作者帖子只提 0,0,0**，二者矛盾只能在真机标定中解释。**我们无法确定其物理含义**（记入 §E）。<br>⚠️ 另注：GitHub 季前的 `t1.yaml` origin 是 `[-3.84, -6.05, 0]` 而 yaw 也是 0（`docs/cod_nav_2026_deep_dive.md:120-121`）⇒ **换了地图却没改 yaw=0**；到成品换 `rmul2026.yaml` 时才变成 -0.5。这条**支持「-0.5 是跟图走的标定值」**的推断 |
 | R4 | **Nav2 目标语义被绑死在「图的原点系」**：`/goal_pose` 的坐标是 map 坐标，而 map 与 odom 同源 ⇒ 目标点实际上是**相对启动点**的坐标 | `bt_navigator.global_frame: map`（`singlenav2_params.yaml:4`）；global_costmap `global_frame: map`（`:273`）；航点 CSV 存的是 map 坐标（`cod_bringup/wps/*.csv`，6 组） | ⇒ 先验图一旦换（场地/赛季/重建图），**所有 CSV 航点全部失效**（必须重打）。我们的 `waypoint_through_nav2` 若走同路线，也要接受同一约束 |
 | R5 | **「机器人被搬走 / 被抱回起点 / 比赛脚本传送」后必须重启栈** | LIO 的 odom 是增量积分，没有绝对观测（无 AMCL、无 ICP、无重定位）；静态桥不会自动纠正 | ⇒ 我们的仿真里 `gz model -m ... -x ...` 传送、或 `nav_smoke_regression.py` 重置仿真后**必须重启 bringup**；实车「被撞大位移」后同样无法自恢复 |
@@ -6820,7 +6820,7 @@ BBS 帖 **1882897**《【RM2026-哨兵机器人导航、决策、自瞄、下位
 > 我们的现状基线（FACT，`file:line`）：
 > - `map→odom` 的发布者：**AMCL / slam_toolbox(localization) / icp_registration** 三选一，或 **cartographer**（纯定位或全包形态）；
 >   唯一允许静态桥的情形是 **`mode:=nav` + `localization:=''` + `lio∈{fastlio,pointlio,none}`**（即「拿 LIO 当绝对定位」的回退用法）。
->   证据：`src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:444-468`（`icp_frame_bridge_condition` + `tf_bridge_node`/`tf_bridge_node2` 两条 `camera_init→map`、`body→odom` 静态桥）；
+>   证据：`src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py:444-468`（`icp_frame_bridge_condition` + `tf_bridge_node`/`tf_bridge_node2` 两条 `camera_init→map`、`body→odom` 静态桥）；
 >   同文件 `:445` 的注释原文：「**amcl / slam_toolbox / icp_registration 三者都会自行发布 map→odom，绝不能再叠加静态桥（否则 map/odom 多父边）**」。
 > - `docs/tf_interface_contract.md:17-19`：slam_toolbox / amcl / icp_registration 各发 `map→odom`；
 >   `:44` 目标契约「`map ──(重定位：AMCL / slam_toolbox / ICP 之一发布)──► odom ──(里程计：LIO 发布)──► base_link`」。
@@ -6830,7 +6830,7 @@ BBS 帖 **1882897**《【RM2026-哨兵机器人导航、决策、自瞄、下位
 |---|---|---|
 | **(i) 我们哪些模式可以安全地用静态桥？** | **只有两个「本来就是静态」的角落**：<br>①`mode:=nav` + `localization:=''` + `lio≠cartographer`——**代码里已经这么做了**（`:444-468`），语义是「LIO 当绝对定位，静态桥补帧」；<br>②`localization:=icp`——`icp_registration` 的 `map→odom` 本质是「滑窗锚定的静态偏移」（`docs/tf_interface_contract.md:19`：「100 Hz 专用线程」），行为上**接近静态桥但会缓慢修正**；<br>**其余一律不行**：`amcl` / `slam_toolbox(localization)` / `cartographer(localization)` / `cartographer(全包)` 都自己发 `map→odom`。 | `bringup_sim.launch.py:444-468`；`docs/tf_interface_contract.md:17-19,44,126-128`；`docs/algorithm_axes.md:63`（A2 轴） |
 | **(ii) 我们会失去什么？** | ①**先验图重定位能力**（`mode:=nav` 存在的意义）；②**长时漂移被修正的能力**（回环修正不再进入位姿）；③**「换图不用重打航点」的能力**（R4）；④**「被搬动后可恢复」的能力**（R5）。<br>⇒ 换句话说：静态桥不是「一种更简单的定位」，而是**把定位问题整体删掉**——只有在「场地固定、起点固定、单局时间短」时才是等价解。 | R1–R6；`docs/cod_nav_2026_integration_plan.md:175`（同结论） |
-| **(iii) 能不能靠调 `slam_toolbox.transform_publish_period` 代替静态桥？** | **不能**，但**值得改**：<br>①`transform_publish_period` 只控制**发布频率**，不控制**是否有修正**（`slam_toolbox_common.cpp:255-259`：非 0 就按该周期把当前 `map_to_odom_` 发出去）；设成大值（如 1~5 s）只是把「连续小抖」变成「低频大跳」，**对 `getRobotPose()` 更糟**（nav2 的 TF 超时窗口是 0.1~0.2 s，见 `singlenav2_params.yaml:117` `transform_tolerance: 0.1`、我们 `nav2_params_sim_rpp.yaml` 的 `transform_tolerance`）。<br>②设成 0（COD 的做法）**只与静态桥配套**：等于宣布「SLAM 不参与定位」。<br>③**真正该调的是另外两个**：`map_update_interval`（栅格重排周期）与 `minimum_time_interval`（位姿图优化节流）。我们当前是 **`map_update_interval: 5.0`、`minimum_time_interval: 0.5`**（`src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml:29,32`），COD 成品是 **`1.0` / `0.3`**（`mapper_params_online_async.yaml:31,35`）。 | `slam_toolbox_common.cpp:74-83,251-275`；我们的参数见上；`docs/cod_nav_2026_integration_plan.md:174`（C20 同方向） |
+| **(iii) 能不能靠调 `slam_toolbox.transform_publish_period` 代替静态桥？** | **不能**，但**值得改**：<br>①`transform_publish_period` 只控制**发布频率**，不控制**是否有修正**（`slam_toolbox_common.cpp:255-259`：非 0 就按该周期把当前 `map_to_odom_` 发出去）；设成大值（如 1~5 s）只是把「连续小抖」变成「低频大跳」，**对 `getRobotPose()` 更糟**（nav2 的 TF 超时窗口是 0.1~0.2 s，见 `singlenav2_params.yaml:117` `transform_tolerance: 0.1`、我们 `nav2_params_sim_rpp.yaml` 的 `transform_tolerance`）。<br>②设成 0（COD 的做法）**只与静态桥配套**：等于宣布「SLAM 不参与定位」。<br>③**真正该调的是另外两个**：`map_update_interval`（栅格重排周期）与 `minimum_time_interval`（位姿图优化节流）。我们当前是 **`map_update_interval: 5.0`、`minimum_time_interval: 0.5`**（`src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml:29,32`），COD 成品是 **`1.0` / `0.3`**（`mapper_params_online_async.yaml:31,35`）。 | `slam_toolbox_common.cpp:74-83,251-275`；我们的参数见上；`docs/cod_nav_2026_integration_plan.md:174`（C20 同方向） |
 | **(iv) 我们 `slam_nav` 已经踩到的「在线图滞后 / 缝」，静态桥会更好还是更坏？** | **会更坏（结论），而且我们踩的坑与静态桥无关**：<br>**FACT（我们的症状链）**：`docs/debug_fastlio_cartographer.md:867` ——「nav2 激活期 `base_link_fake→odom` 超时 → cartographer `Ignored subdivision`（零戳）→ 拒收扫描、**无 `map→odom`** → 全局路径只在已知区边界就停 → 贴墙时 `/scan` 丢墙 → **缝被当走廊 ⇒ 穿墙撞墙**」；`:870` 遗留①「缝：`range_min` 改小**没解决**」；`:869` 实测「近场（<1.5 m）障碍点 `z_map ≤ 0.196`、远场 `z_map ≈ 0.40`（墙高≈0.40 m）；`/scan` 的 `inf` 占 22~30%（主因 `range_max 10 m` < 场地 15×28 m）」；`:872`「`robot_radius 0.40`」。<br>**为什么静态桥更坏**：静态桥会让 `map` 与 `odom` 永久同源 ⇒ **在线 SLAM 的闭环修正永远进不了位姿** ⇒ 「图漂移」不再被位姿吸收，而是**直接叠在规划用的那张栅格上**（R1/R7）。我们的 `slam_nav` 已经是「图不可信 + 感知有缝」，再叠加「图不会被修正」，只会让 planner 更无从判断。<br>**真正的对策方向**（证据支持）：①**把 `map_update_interval` 从 5.0 降下来**（对齐 COD 的 1.0）——我们的「帧→栅格」延迟是 5 s 量级，而 `transform_publish_period` 是 0.02 s（`mapper_params_online_async_sim.yaml:28-29`）⇒ **50 Hz 的位姿 + 0.2 Hz 的图**，这个错配本身就是「滞后」的一种解释；②**把感知缝隙当成独立问题修**（`range_max 10→20`、裁剪盒、局部 STVL：`docs/cod_nav_2026_integration_plan.md` P0 的三条）；③**不要在 `slam_nav` 里引入静态桥**。 | 见左栏逐条 `file:line` |
 
 **B 部分一句话**：COD 用静态 `map→odom` 的**真原因是 (a)+(c)+(d)**——「无先验图 ⇒ map≡odom 零成本」「环境简单/面积小 ⇒ 定位容忍度大 ⇒ 纯 LIO」「KISS 原则」；
@@ -7042,8 +7042,8 @@ P3     mapper+=slam_toolbox_lifelong ── 最后做：
    而该模式用 `mapper` 槽 + `lio` 槽（`bringup_sim.launch.py:486-510`），**本应**由 slam_toolbox / cartographer 发布。
    ⇒ **这是一个我们自己的未解症状**（怀疑与 cartographer 零戳/`Ignored subdivision` 同源，`:870` 遗留②），本文**只能转述、无法定位**。
 8. **我们 `slam_toolbox` 的两份参数对 `base_frame` 取值不一致（本文实测 grep）**：
-   `src/nav/rm_navigation/rm_navigation/params/mapper_params_online_async.yaml:15` = **`base_frame: livox_frame`**；
-   `src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml:15` = **`base_frame: base_link`**。
+   `src/rm_nav/rm_navigation/rm_navigation/params/mapper_params_online_async.yaml:15` = **`base_frame: livox_frame`**；
+   `src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml:15` = **`base_frame: base_link`**。
    而 `bringup_sim.launch.py:56` 在仿真里加载的是**后者**（`get_package_share_directory('slam_toolbox')/config/mapper_params_online_async_sim.yaml`）。
    ⇒ 仿真路径下取 `base_link`（与 `docs/tf_interface_contract.md:44` 的契约一致），但仓库里**仍留着一份 `livox_frame` 的旧值**；
    两者语义不同（`livox_frame` 相对 `base_link` 有 z≈0.3 偏移，见 `docs/cod_nav_2026_deep_dive.md:66`）。
@@ -7068,12 +7068,12 @@ P3     mapper+=slam_toolbox_lifelong ── 最后做：
 | 先验图 | `third_party/cod_nav_2026/src/cod_bringup/maps/rmul2026.yaml:1-7`；PGM header `P5 255 177` |
 | 航点 CSV | `third_party/cod_nav_2026/src/cod_bringup/wps/{go_gain,go_home,patrol_center,patrol_front,patrol_behind,preload_patrol}.csv` |
 | `small_point_lio` 源码关键行 | `src/lidar_adapter/livox_pointcloud2.h:25-37`；`src/small_point_lio_node.cpp:26-27,61-62,64-69,90-96,101-102,178-187,197-211`；`src/small_point_lio/small_point_lio.cpp:43-156,167-177`；`src/small_point_lio/estimator.h:22`；`src/common/common.h:13-19`；`config/mid360.yaml:3-7,25,50`；`package.xml:7-9,22`；`README.md:3,5,7,90-95`；`LICENSE.txt:1-3` |
-| slam_toolbox 语义 | `src/localization/rm_localization/slam_toolbox/src/slam_toolbox_common.cpp:251-259`（本机同版本源码） |
+| slam_toolbox 语义 | `src/rm_localization/rm_localization/slam_toolbox/src/slam_toolbox_common.cpp:251-259`（本机同版本源码） |
 | goal_approach_controller | `third_party/cod_nav_2026/src/goal_approach_controller/src/goal_approach_controller.cpp:96-126,143-146`；`goal_approach_controller_plugin.xml` |
-| 我们的模式/槽位/契约 | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:52-56,124-181,303-406,444-468,486-510` |
-| 我们的 nav2 参数 | `src/nav/rm_navigation/rm_navigation/params/nav2_params_sim_{rpp,dwb,teb}.yaml`（rpp: `:1-40`(amcl)、`:178,182-235,241-242,252-288,357-362`） |
-| 我们的 slam_toolbox 参数 | `src/localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml:13-17,28-32` |
-| 我们的地图 | `src/bringup/rm_nav_bringup/map/RMUL2026.yaml:1-7`（`origin [-2.2,-3.15,0]`）；PGM `P5 249 173` |
+| 我们的模式/槽位/契约 | `src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py:52-56,124-181,303-406,444-468,486-510` |
+| 我们的 nav2 参数 | `src/rm_nav/rm_navigation/rm_navigation/params/nav2_params_sim_{rpp,dwb,teb}.yaml`（rpp: `:1-40`(amcl)、`:178,182-235,241-242,252-288,357-362`） |
+| 我们的 slam_toolbox 参数 | `src/rm_localization/rm_localization/slam_toolbox/config/mapper_params_online_async_sim.yaml:13-17,28-32` |
+| 我们的地图 | `src/rm_bringup/rm_nav_bringup/map/RMUL2026.yaml:1-7`（`origin [-2.2,-3.15,0]`）；PGM `P5 249 173` |
 | 我们的 TF 契约 | `docs/tf_interface_contract.md:17-22,44-53,73-77,126-128` |
 | 我们的调试结算 | `docs/debug_fastlio_cartographer.md:867,869-870,872`（§10.2）、`:838-899`（§10） |
 | 既有 COD 文档 | `docs/cod_nav_comparison.md:11-12,60,29`；`docs/cod_nav_2026_deep_dive.md:70-74,106-107,116-123,236,292-293,348,495`；`docs/cod_nav_2026_integration_plan.md:19,150-154,158-188`；`docs/cod_nav_nav_stack_inventory.md:16,59-60,95-101,132,168-175`；`docs/cod_nav_2026_params_review.md` §0.1/§0.4 |
@@ -7559,7 +7559,7 @@ P3     mapper+=slam_toolbox_lifelong ── 最后做：
 | # | 结论 | 一句话证据 |
 |---|---|---|
 | **1** | **COD 的 `base_link` 就是雷达壳体系**（= `livox_frame`），**不是**重力对齐的车体系。他们不是"把 30° 吸收掉了"，而是**把 `base_link` 定义成斜的那个系**，于是 30° 在 TF 里**根本不存在**。 | `small_point_lio_node.cpp:75` 的共轭公式只在 `T(base_link←livox)=I` 时成立；上游 launch 声明的正是单位 extrinsic（`small_point_lio.launch.py:24-45`）——**且 COD 的 launch 从不发布这条边**（§2.1）。 |
-| **2** | **H2 更正**：**COD 用的就是我们 vendored 的同一份 `small_point_lio`**（同一上游 `Yancey2023/small_point_lio@688d75c`）。此前"COD 用的是另一套 LIO（FAST-LIO）所以不受影响"的假设**是错的**。COD 不炸的原因**不是换了 LIO**，而是**换了 `base_link` 的定义**。 | `third_party/cod_nav_2026/src/small_point_lio/` 与 `src/localization/rm_localization/small_point_lio/` 同源；`docs/tilted_lidar_fidelity.md` §N.1 已给出 sha256 逐字节相同的取证。 |
+| **2** | **H2 更正**：**COD 用的就是我们 vendored 的同一份 `small_point_lio`**（同一上游 `Yancey2023/small_point_lio@688d75c`）。此前"COD 用的是另一套 LIO（FAST-LIO）所以不受影响"的假设**是错的**。COD 不炸的原因**不是换了 LIO**，而是**换了 `base_link` 的定义**。 | `third_party/cod_nav_2026/src/small_point_lio/` 与 `src/rm_localization/rm_localization/small_point_lio/` 同源；`docs/tilted_lidar_fidelity.md` §N.1 已给出 sha256 逐字节相同的取证。 |
 | **3** | **H2 的技术判决**：COD **有** `odom→base_link` 的等价处理，但**不是** `lio_tf_adapter` 式的**合成**，而是写死在 LIO 节点里的**共轭（相似变换）**：`T_ob = T_bl⁻¹·T_ol·T_bl`（`:75`）。它在 `T_bl=I` 时**退化成恒等**，所以"正确"只是**约定带来的巧合**。我们的 `lio_tf_adapter` 反而是本仓唯一写对**合成**的实现（`lio_tf_adapter_node.cpp:66-72`），却被 `bringup_sim.launch.py:2028-2033` 明确排除。 | §3.3 / §3.5 |
 | **4** | **H3 判决**：COD 的 nav2 **完全没有 `obstacle_layer`、完全没有 `/scan`**（两份 params 里 `obstacle_layer` 命中数 **0**，`/scan` 命中 **0**）。两张代价图都是 `["static_layer","stvl_voxel_layer","inflation_layer"]`，观测源是 **3D 点云** `/livox/lidar_filtered`。**所以"每束 z 由扫描原点 z 伪造"这条失效路径在 COD 里根本不存在** —— 不是"他们绕过了"，是"那条代码路径没被启用"。 | `singlenav2_params.yaml:192,200-263,281`；§4.1 |
 | **5** | **架构判决**：我们的架构 **(b) 本身不残缺，但默认值/约定与 COD 分叉，并额外引入了若干可避免的耦合**（不是 (c) 真缺陷）。"斜装雷达"本身固有的破点只有 2 个；我们把它放大成 6 个，其中 4 个是我们自己造的。 | §6 / §7 |
@@ -7605,7 +7605,7 @@ P3     mapper+=slam_toolbox_lifelong ── 最后做：
 ```
 
 > ⚠️ **这是本仓与 COD 的`small_point_lio` 的**唯一**一处差异**：我们的 vendored 副本
-> `src/localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py:47` 是
+> `src/rm_localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py:47` 是
 > `LaunchDescription([small_point_lio_node, static_base_link_to_livox_frame])`（`git blame` = 引入提交
 > `98baa55`），**COD 那份没有**。也就是说：**那条"单位 extrinsic"在 COD 里是死代码**。
 > 这条对 §2.1(c) 的推理很关键 —— COD 真机的 `base_link→livox_frame` **必须来自仓库之外**
@@ -7763,7 +7763,7 @@ third_party/cod_nav_2026/src/small_point_lio/src/small_point_lio_node.cpp:61-62
 ### 3.5 我们：`lio_tf_adapter` 是**正确的合成**，却被排除掉了
 
 ```
-src/localization/rm_localization/lio_tf_adapter/src/lio_tf_adapter_node.cpp:66
+src/rm_localization/rm_localization/lio_tf_adapter/src/lio_tf_adapter_node.cpp:66
 66:    const tf2::Quaternion q_out = q_lio * q_offset;
 67:    const tf2::Vector3 t_offset(xyz_[0], xyz_[1], xyz_[2]);
 68:    const tf2::Vector3 t_rotated = tf2::quatRotate(q_lio, t_offset);
@@ -7776,7 +7776,7 @@ src/localization/rm_localization/lio_tf_adapter/src/lio_tf_adapter_node.cpp:66
 **但它在 `lio:=small_point_lio` 时被明确排除**（三处，互斥）：
 
 ```
-src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:2028-2033
+src/rm_bringup/rm_nav_bringup/launch/bringup_sim.launch.py:2028-2033
 '", LaunchConfiguration('lio'), "' != 'none' and '",
 '", LaunchConfiguration('lio'), "' != 'cartographer' and '",
 '", LaunchConfiguration('lio'), "' != 'small_point_lio' and '",       # ← 排除
@@ -7864,7 +7864,7 @@ third_party/nav2/nav2_costmap_2d/src/observation_buffer.cpp:143-144
 只会带上一个平移量 ⇒ **每条波束在代价图帧里的 z 恒等于"那一帧扫描原点的 z"**，
 与它实际打到什么三维结构**完全无关**。
 
-我们自己的实测（`src/bringup/rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml:34-41`，
+我们自己的实测（`src/rm_bringup/rm_nav_bringup/config/nav2_params_sim_robot11_costmap.yaml:34-41`，
 以及 `traversability_near_ground_robot11.yaml:17-21`）：
 
 > `/scan` 是**二维平盘**（LaserScan 没有高度），nav2 的 `obstacle_layer` 先 `projectLaser`（**z 强行置 0**）
@@ -8001,7 +8001,7 @@ COD 靠"带子宽 + 量真值 + 不在回路里做 2D→3D 反投影"把前者�
 | **O1** | **高度阈值住在 4 个 frame 里、没有唯一所有者**：nav2 `obstacle_layer` 源级（`min` 默认 `0.0`，量**伪造 z**）、STVL 源级（`0.0/2.0`，量真 z）、`linefit` 的 `sensor_height` + `gravity_aligned_frame`、p2l 的 `min/max_height` + `target_frame`、自击掩膜 z 门限 | `nav2_params_sim_base.yaml:180,196-197,250-251,354-355`；`traversability_self_mask_robot11.yaml`；`laserscan_params*` | 每加一个感知槽就加一组高度键，没有"谁拥有地面/高度语义"的裁决 | ✅ **修**（这是 §8 选项 B 的一半） |
 | **O2** | **`lio_tf_adapter` 被 `lio:=small_point_lio` 排除** ⇒ 本仓唯一写对**合成**的实现，恰好在最需要它的槽位上不跑；`robot11` 的 30° `rpy` 补偿没有载体 | `bringup_sim.launch.py:2028-2033`、`:2051-2055`、`:2076-2080`（三处 `!= 'small_point_lio'`）、`:2087-2088` | 为了消除"两个 `odom→base_link` 发布者"（真实约束），选择了"排除 adapter"而不是"统一到 adapter" | ✅ **修**（§8 选项 B） |
 | **O3** | **`robot11_mount` 三档并存**（`plugin` 默认 / `urdf` **诊断档·账是错的** / `sensor` 物理保真） | `bringup_sim.launch.py:1287-1301`（声明与描述）、`:507-533`（横幅） | 为了"证明物理斜装的后果"造了 `urdf` 档，之后没退役 | ✅ **修**（§8 选项 C：收敛为 1 默认 + 1 保真，`urdf` 不作一等选项） |
-| **O4** | **我们启用了上游那条单位 `base_link→livox_frame`** | `src/localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py:47` vs COD 的同文件 `:47`（**唯一差异**）；blame = `98baa55` | 上游自己 `return LaunchDescription([small_point_lio_node])`（死代码），我们把它**加进了返回值** | ✅ **修**（一行：删掉，或加注释"与 URDF 30° 关节互斥"）。**当前 bringup 不走这个 launch**（`bringup_sim.launch.py:1794-1806` 自建 Node）⇒ 是**潜伏**坑，不是活的 |
+| **O4** | **我们启用了上游那条单位 `base_link→livox_frame`** | `src/rm_localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py:47` vs COD 的同文件 `:47`（**唯一差异**）；blame = `98baa55` | 上游自己 `return LaunchDescription([small_point_lio_node])`（死代码），我们把它**加进了返回值** | ✅ **修**（一行：删掉，或加注释"与 URDF 30° 关节互斥"）。**当前 bringup 不走这个 launch**（`bringup_sim.launch.py:1794-1806` 自建 Node）⇒ 是**潜伏**坑，不是活的 |
 | **O5** | local costmap 的**默认值**把 `/scan` 当唯一 2D 源（`local_obstacle:=scan`），而传感器槽位允许 30° 斜装 | `bringup_sim.launch.py:1416-1425`；`nav2_params_sim_base.yaml:158-184` | 默认值是历史行为（"原行为，链路单点"），斜装槽位是后来加的 | ⚠️ **半修**：bench 需要这个槽位（A/B 要用），但**默认值**应随 `robot11_mount` 一起切，或至少在 `robot:=robot11` 时把 `min/max_obstacle_height` 的语义在文档/参数里显式声明为"传感器高度闸"（`nav2_params_sim_robot11_costmap.yaml:34-41` 已写了注释，但默认值没动） |
 | **O6** | 30° 的**方向**（roll vs pitch）有两份互相矛盾的来源，且 `livox_tilt_axis` 默认 `roll` | `robot_models.md:653`（URDF 原文 `rpy="0 -0.5236 0"`= pitch vs SolidWorks CSV= roll）、`§9.5`（方位 360° ⇒ **仰角**测不出来） | 上游 URDF 与实物 CSV 冲突，我们选了 CSV | ⚠️ **保留但写死**：它只影响 `_LioAdapterRobot11` 的 rpy 分解，不影响辐条方向（§9.5 已证）；但**必须在一个地方写清"默认 roll，理由=X"** |
 
@@ -8022,7 +8022,7 @@ COD 靠"带子宽 + 量真值 + 不在回路里做 2D→3D 反投影"把前者�
    **从 `_LIVOX_MOUNTS`（`bringup_sim.launch.py:172`）与 `choices=list(_LIVOX_MOUNTS)`（`:1303`）里移除**，
    并让 `_validate_livox_mount`（`:175-181`）给出可操作报错。
 2. 在同一处声明里写清"`plugin` = `R_bl ≡ I` + 倾角在插件 `<tilt_rpy>`"是**唯一支持的默认**（这正是用户 Q6 选项 A 的字面内容，见下）。
-3. 清 O4：`src/localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py:47` 去掉 `static_base_link_to_livox_frame`。
+3. 清 O4：`src/rm_localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py:47` 去掉 `static_base_link_to_livox_frame`。
 
 **修哪几条**：Q1（把"我们用哪种 30° 记账"钉死）、Q5 的 O3/O4/O6。
 **成本**：改 1 个 launch 的 choices + 1 行 vendored launch + 文档；**不碰任何算法**。≤ 1 人日。
@@ -8034,7 +8034,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py --show-args | grep -A2 robot11_
 # ② 选 urdf 必须给出可操作报错（而不是静默跑）
 ros2 launch ... robot:=robot11 robot11_mount:=urdf   # 期望：非零退出 + 明确提示
 # ③ 静态：vendored launch 不再包含单位 base_link→livox_frame
-grep -c static_base_link_to_livox_frame src/localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py   # 期望 0（或仅注释）
+grep -c static_base_link_to_livox_frame src/rm_localization/rm_localization/small_point_lio/launch/small_point_lio.launch.py   # 期望 0（或仅注释）
 # ④ 回归：默认档行为逐字节不变
 python3 tools/scripts/regress/nav_smoke_regression.py --goal 2.0 -2.5   # 期望 PASS/SUCCEEDED
 ```
@@ -8046,7 +8046,7 @@ python3 tools/scripts/regress/nav_smoke_regression.py --goal 2.0 -2.5   # 期望
 **B1. `odom→base_link` 单一权威（修 O2）**
 - `lio:=small_point_lio` 时也启动 adapter；为消除"双发布者"，把 LIO 节点那条广播**关掉**。
   两条实现路径：
-  * **B1a（推荐，需协调 agent A）**：给 `src/localization/rm_localization/small_point_lio/**` 加一个参数
+  * **B1a（推荐，需协调 agent A）**：给 `src/rm_localization/rm_localization/small_point_lio/**` 加一个参数
     `publish_tf: true|false`（默认 `true`，保持 §J/§N 的默认路径逐字节不变），bringup 传 `false`。
     ⚠️ **该目录当前归 agent A 所有，本任务不可改**，需跨 agent 协调。
   * **B1b（零改上游）**：保留 LIO 的广播，但把它作为 **`odom→base_link_lio`**（改 `child_frame_id` 需改代码，同样要 B1a 的权限）；
@@ -8122,9 +8122,9 @@ python3 tools/scripts/regress/nav_smoke_regression.py --goal 2.0 -2.5   # PASS/S
 | 4 | **COD 的 `base_link→livox_frame` 若缺失，`:65` 的 `lookupTransform` 会抛异常 ⇒ 直接 `return`（`:68`）** | 需要实跑才知道他们的图里到底有没有这条边 | 若真缺失：COD 实际是"没有任何 `odom→base_link`"，那 nav2 靠别的东西（例如他们仓库外的静态桥）—— 这会推翻 §2.1(c) 的表述顺序，但不推翻结论 |
 | 5 | **`cpp_lidar_filter` 的裁剪盒数值究竟是按哪个系标的** | `filter_node.cpp` 作用在输入点云系、marker 发在 `base_link`（`:56` vs `:117`），源码自相矛盾；上游 README 也自相矛盾（`cod_nav_nav_stack_inventory.md:169` 已登记） | 只影响"他们有没有一个隐藏的 30° 记账"这一条旁证 |
 | 6 | **COD 是否另有仓库外的启动项提供了 `base_link→livox_frame` 或 `urdf`** | 他们实车的 `nav.sh` / 上层 ws 不在本地 | 同 #4 |
-| 7 | **`robot:=robot11` + `lio:=small_point_lio` 组合今天的实际数字** | `src/localization/rm_localization/small_point_lio/**` 正在被 **agent A** 改（`2a5a8b6` 已修 ②③ 的姿态，**平移按 §J.5 有意保留旧值**）；本任务**不跑仿真** | §3.5/§8-B 的"今天是否已经对"取决于 agent A 的收尾状态。本文按**当前 HEAD** 的工作树读源码（未提交改动不算） |
+| 7 | **`robot:=robot11` + `lio:=small_point_lio` 组合今天的实际数字** | `src/rm_localization/rm_localization/small_point_lio/**` 正在被 **agent A** 改（`2a5a8b6` 已修 ②③ 的姿态，**平移按 §J.5 有意保留旧值**）；本任务**不跑仿真** | §3.5/§8-B 的"今天是否已经对"取决于 agent A 的收尾状态。本文按**当前 HEAD** 的工作树读源码（未提交改动不算） |
 | 8 | **本文引用的 `docs/tilted_lidar_fidelity.md` §J/§N 行号** | 该文件正被 **agent A** 编辑，行号可能已漂移 | 引用时以**节号**（§J.1.2 / §N.0 / §N.1）为准，行号仅作参考 |
-| 9 | **选项 B1a 的可行性** | 需要改 `src/localization/rm_localization/small_point_lio/**`，该目录**不属于本任务权限**（并发 agent A） | B1a 是"实现建议"，落地需跨 agent 协调；本任务只给方案与验收 |
+| 9 | **选项 B1a 的可行性** | 需要改 `src/rm_localization/rm_localization/small_point_lio/**`，该目录**不属于本任务权限**（并发 agent A） | B1a 是"实现建议"，落地需跨 agent 协调；本任务只给方案与验收 |
 | 10 | **COD 的 `map→odom` 静态 TF 的 `yaw=-0.5` 从哪来** | 无注释、无标定文件 | 与本文主题无关，仅登记 |
 
 ---

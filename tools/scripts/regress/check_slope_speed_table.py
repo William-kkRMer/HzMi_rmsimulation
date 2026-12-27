@@ -4,9 +4,9 @@
 
 为什么需要它（三件事，任何一件漂了都可能"以为限速了其实没限 / 限错速"）：
 
-  ① **参数一致**：src/bringup/rm_nav_bringup/config/traversability_criteria.yaml 的 `speed_limit_*`
+  ① **参数一致**：src/rm_bringup/rm_nav_bringup/config/traversability_criteria.yaml 的 `speed_limit_*`
      必须与 C++ `struct SpeedLimitCriteria`
-     （src/perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/
+     （src/rm_perception/rm_perception/rm_ground_traversability/include/rm_ground_traversability/
        slope_speed_limit.hpp）的字面默认值逐键相同
      —— 后者是"节点没拿到参数文件"时的兜底，与判据那套（check_traversability_criteria.py）
      同一个思路。

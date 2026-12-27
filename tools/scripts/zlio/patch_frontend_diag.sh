@@ -3,7 +3,7 @@
 #
 # 为什么需要这个脚本：
 #   本仓的 frontend 源码已包含这行诊断；脚本保留用于旧分支/旧拷贝幂等补日志。
-#   源码现在在 src/localization/zlio/frontend，改动跟着主仓版本管理。
+#   源码现在在 src/rm_localization/zlio/frontend，改动跟着主仓版本管理。
 #
 # 加的是什么：
 #   `frame: matches=… lidar_updated=… cov_trace=…`（一行，1 Hz 限流）
@@ -13,7 +13,7 @@
 # 用法： tools/scripts/zlio/patch_frontend_diag.sh
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-F="$REPO/src/localization/zlio/frontend/apps/node.cpp"
+F="$REPO/src/rm_localization/zlio/frontend/apps/node.cpp"
 [ -f "$F" ] || { echo "  找不到 $F"; exit 1; }
 
 python3 - "$F" <<'PY'

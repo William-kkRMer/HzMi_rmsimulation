@@ -2,7 +2,7 @@
 """spl_points_probe.py —— 「每帧有多少点进 EKF」的取证探针（**只订阅，不发布**）。
 
 为什么需要它（源码级口径，2026-10-21 复核过）：
-  · `small_point_lio`（`src/localization/rm_localization/small_point_lio/src/small_point_lio/preprocess.cpp:26-48`
+  · `small_point_lio`（`src/rm_localization/rm_localization/small_point_lio/src/small_point_lio/preprocess.cpp:26-48`
     与 `small_point_lio.cpp:269-306`）：
       - `point_deque`  = 通过 `i % point_filter_num`、`min_distance/max_distance`、
                          可选 `space_downsample`（体素）之后的点；**每个点触发一次

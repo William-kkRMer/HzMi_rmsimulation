@@ -12,7 +12,7 @@
 #
 # 用法：
 #   bash tools/scripts/mapping/nav_map_ab_run.sh --tag scanmap \
-#     --map-prefix src/bringup/rm_nav_bringup/map/RMUC2026_spl \
+#     --map-prefix src/rm_bringup/rm_nav_bringup/map/RMUC2026_spl \
 #     --goal 0.5 3.0 --domain 98 --port 11508 --out-dir .tmp_cache/nav_ab/scanmap
 #
 # 产物：<out>/<tag>.log / .regress.txt / .plan.json / .summary.json
@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$TAG" ] && [ -n "$MAP_PREFIX" ] || { echo "必须给 --tag 与 --map-prefix"; exit 2; }
 [ -n "$OUT_DIR" ] || OUT_DIR="$WS/.tmp_cache/nav_ab/$TAG"
-MAPDIR="$WS/src/bringup/rm_nav_bringup/map"
+MAPDIR="$WS/src/rm_bringup/rm_nav_bringup/map"
 PGM="$MAPDIR/$WORLD.pgm"; YML="$MAPDIR/$WORLD.yaml"
 mkdir -p "$OUT_DIR" "/tmp/gzhome-nav-$TAG"
 

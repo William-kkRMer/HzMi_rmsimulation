@@ -16,7 +16,6 @@
 # ----------------------------------------------------------------------------
 cd /home/weicheng/HzMi_rmsimulation
 source install/setup.bash
-source .tmp_cache/zlio_ws/install/setup.bash
 export ROS_DOMAIN_ID=0
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 
@@ -89,7 +88,7 @@ tools/scripts/zlio/zlio_status.sh       # 期望 runtime_map 有 width（几千�
 tools/scripts/zlio/zlio_save.sh         # 期望 success=True
 
 # save_map 不写 sc_descriptors.bin，必须用他们的工具补：
-.tmp_cache/zlio_ws/install/backend/lib/backend/rebuild_scan_context_descriptors \
+install/backend/lib/backend/rebuild_scan_context_descriptors \
   --bundle $PWD/.tmp_cache/prior/runtime_map --lidar-height 0.35
 
 # 验收（应有 4 项：keyframes.txt clouds map.pcd sc_descriptors.bin）：

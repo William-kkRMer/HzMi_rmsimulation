@@ -1,8 +1,7 @@
 """T-DT 全套 + z-localization 定位（替代我们的 LIO/AMCL 链）。
 
-用法（两个工作空间都要 source）：
+用法（只需 source 主工作空间）：
   source install/setup.bash
-  source .tmp_cache/zlio_ws/install/setup.bash
   ros2 launch rm_nav_bringup bringup_zlio.launch.py gui:=True
 
 链路：
@@ -53,7 +52,7 @@ def _require_supported_robot(context, *args, **kwargs):
     if robot == 'robot11':
         raise RuntimeError(
             '[zlio] robot:=robot11 不能走 zlio 链：robot11 的雷达/IMU 安装差 30° 倾斜，\n'
-            '  而本链的 zlio 外参（third_party/z-localization/config/lio.yaml 的\n'
+            '  而本链的 zlio 外参（src/localization/zlio/config/lio.yaml 的\n'
             '  sensor.body_from_lidar）是正装（rotation 单位四元数、translation 0.044）⇒ 位姿会错。\n'
             '  · 用 robot:=chassis（默认），或\n'
             '  · robot11 改走 LIO 档：ros2 launch rm_nav_bringup bringup_sim.launch.py \\\n'

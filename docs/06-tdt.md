@@ -208,16 +208,20 @@ patchwork 点云 ┴→ mask_builder → /plan_mask(OccupancyGrid)
 
 ## 10. 跑 z-localization（2026-11-07）
 
-### 10.1 编译（独立工作空间，避免 livox 包名冲突）
+### 10.1 编译（2026-12-27 起已并入主工作空间）
+
+zlio 源码已搬到 `src/localization/zlio/`（`frontend` / `backend` /
+`localization_interfaces` / `bringup`）；不再需要 `.tmp_cache/zlio_ws` 独立工作空间。
+zlio 自带的 livox 驱动副本已去掉，复用本仓 `src/driver/rm_driver/livox_ros_driver2`。
 
 ```bash
-mkdir -p .tmp_cache/zlio_ws/src && cd .tmp_cache/zlio_ws/src
-for p in frontend backend localization_interfaces livox_ros_driver2 bringup; do
-  ln -sfn $REPO/third_party/z-localization/src/$p $p; done
-ln -sfn $REPO/third_party/z-localization/cmake ../cmake   # ★ 必须：包内 include ../../cmake/Warnings.cmake
-colcon build --symlink-install --packages-up-to bringup --cmake-args -DBUILD_TESTING=OFF
+colcon build --symlink-install --packages-select \
+  localization_interfaces frontend backend bringup \
+  --cmake-args -DBUILD_TESTING=OFF
+source install/setup.bash
 ```
 
+> 以下 2026-11-07 的“两个坑”记录保留作历史参考（测试 CMake / livox 包名冲突）。
 两个坑（都已解决）：
 
 | 坑 | 现象 | 解决 |
@@ -630,7 +634,7 @@ save_map -> success=True, "saved runtime map to .../runtime_map"
 `save_map` **不写** `sc_descriptors.bin`（mapping 模式下 descriptor 是空壳）。用他们的工具补：
 
 ```bash
-.tmp_cache/zlio_ws/install/backend/lib/backend/rebuild_scan_context_descriptors \
+install/backend/lib/backend/rebuild_scan_context_descriptors \
   --bundle .tmp_cache/prior/runtime_map --lidar-height 0.35
 # -> Wrote N Scan Context descriptors
 ```
@@ -2877,7 +2881,7 @@ track: s=0.00/0.25 v=0.01 La=0.60 剩 0.25 m     ← 末端减速正常
 
 ## 0. 三条链各自"消费什么"
 
-| | T-DT 上游 (`third_party/tdt-nav-kit`) | zlio 上游 (`third_party/z-localization`) | 我们（当前在跑） |
+| | T-DT 上游 (`third_party/tdt-nav-kit`) | zlio 上游 (`src/localization/zlio`) | 我们（当前在跑） |
 |---|---|---|---|
 | 输入 | **一张 PNG 文件** + 起终点坐标 | `/livox/lidar` + `/livox/imu` | 仿真传感器 → zlio → nav2 |
 | 触发 | `main()` 里 1000 次随机测试 | ROS 回调 | ROS action（`navigate_to_pose`） |
@@ -2890,7 +2894,7 @@ track: s=0.00/0.25 v=0.01 La=0.60 剩 0.25 m     ← 末端减速正常
 ### 1.1 源码
 
 ```
-$ git -C third_party/z-localization status
+$ git diff -- src/localization/zlio/frontend/apps/node.cpp
  M src/frontend/apps/node.cpp          # +6 行（一条 init 诊断日志）
 ```
 

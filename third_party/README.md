@@ -21,7 +21,7 @@
 | `third_party/point_lio` | https://github.com/hku-mars/Point-LIO | `src/localization/rm_localization/point_lio` | 4b86a46 |
 | `third_party/cartographer` | https://github.com/cartographer-project/cartographer | （ROS2 版由 apt 提供：ros-humble-cartographer*） | 877157a (2.0.0) |
 | `third_party/nav2` | https://github.com/ros-navigation/navigation2 | 本工程用 apt(ros-humble-nav2*) + 自研 `rm_navigation` 组装；此处为**完整源码参考/对比学习** | 3c3db59 (humble) |
-| `third_party/z-localization` | https://github.com/mozihe/z-localization | （GPL-2.0）T-DT 定位/建图栈；**只读参考**（GPL 不入 MIT 代码，见 docs/mapping_architecture.md） | 76e1263 (2026-10-22) |
+| `src/localization/zlio`（已并入主仓，原 `third_party/z-localization`） | https://github.com/mozihe/z-localization | （GPL-2.0）T-DT 定位/建图栈；源码已纳入 `src/localization/zlio/`（frontend/backend/localization_interfaces/bringup） | 76e1263 (2026-10-22) |
 | `third_party/prox_mpc` | https://github.com/simone-contorno/prox_mpc | （Apache-2.0）**参考其架构**：core 库 + `nav2_core::Controller` 插件 + 离线 demo/benchmark；本工程不编译、不依赖 proxsuite | 待拉取 |
 | `third_party/tdt-nav-kit` | https://github.com/T-DT-Algorithm-2026/tdt-nav-kit | （MIT）上游原版；我们使用版在 `src/nav/rm_mpc_controller/src/tdt/`（yastar/kinodynamicAstar/sfcSquare） | 814d5ce (2026-10-09) |
 

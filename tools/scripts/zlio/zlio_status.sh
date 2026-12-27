@@ -4,7 +4,6 @@ set +u
 source /opt/ros/humble/setup.bash
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 source install/setup.bash 2>/dev/null
-source .tmp_cache/zlio_ws/install/setup.bash 2>/dev/null
 : "${ROS_DOMAIN_ID:=42}"
 : "${RMW_IMPLEMENTATION:=rmw_fastrtps_cpp}"
 export ROS_DOMAIN_ID RMW_IMPLEMENTATION

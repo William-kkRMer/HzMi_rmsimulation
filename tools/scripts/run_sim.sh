@@ -57,7 +57,6 @@ unset AMENT_PREFIX_PATH CMAKE_PREFIX_PATH COLCON_PREFIX_PATH PYTHONPATH LD_LIBRA
 
 source /opt/ros/humble/setup.bash
 source install/setup.bash
-source .tmp_cache/zlio_ws/install/setup.bash
 
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp

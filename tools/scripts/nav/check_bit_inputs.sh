@@ -23,7 +23,6 @@ cd "$REPO"
 set +u   # ROS 的 setup.bash 会引用未定义变量，`set -u` 下会直接退出
 source /opt/ros/humble/setup.bash >/dev/null 2>&1 || true
 source install/setup.bash >/dev/null 2>&1 || true
-[ -f .tmp_cache/zlio_ws/install/setup.bash ] && source .tmp_cache/zlio_ws/install/setup.bash >/dev/null 2>&1 || true
 set -u
 
 TOPICS=(

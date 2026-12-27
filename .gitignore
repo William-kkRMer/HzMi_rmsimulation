@@ -50,7 +50,6 @@ tools/mpc_proto/mpc_proto
 
 # 只读第三方克隆（不入库）
 third_party/tdt-nav-kit/
-third_party/z-localization/
 third_party/prox_mpc/
 
 # 部署包产物（不参与构建）

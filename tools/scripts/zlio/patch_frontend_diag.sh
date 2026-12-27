@@ -2,18 +2,18 @@
 # 给 zlio 前端加一行"每帧诊断"日志（幂等）。
 #
 # 为什么需要这个脚本：
-#   zlio 在 `.tmp_cache/zlio_ws`（**gitignore**），源码改动不会进 git；
-#   这样别人/以后的自己重建工作区后，这一行不会丢。
+#   本仓的 frontend 源码已包含这行诊断；脚本保留用于旧分支/旧拷贝幂等补日志。
+#   源码现在在 src/localization/zlio/frontend，改动跟着主仓版本管理。
 #
 # 加的是什么：
 #   `frame: matches=… lidar_updated=… cov_trace=…`（一行，1 Hz 限流）
 #   全部是**上游已经算好**的量（matches/lidar_updated 本来就在 FrontendFrame 消息里），
 #   只是前端原来一行都不打印 ⇒ 排查"跟丢/这帧没用雷达"时看不到。
 #
-# 用法： tools/scripts/zlio/patch_frontend_diag.sh [工作区路径]
+# 用法： tools/scripts/zlio/patch_frontend_diag.sh
 set -euo pipefail
-WS="${1:-$HOME/HzMi_rmsimulation/.tmp_cache/zlio_ws}"
-F="$WS/src/frontend/apps/node.cpp"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+F="$REPO/src/localization/zlio/frontend/apps/node.cpp"
 [ -f "$F" ] || { echo "  找不到 $F"; exit 1; }
 
 python3 - "$F" <<'PY'
@@ -36,4 +36,4 @@ lines[i+1:i+1]=block
 open(p,'w').write('\n'.join(lines))
 print('  ✓ 已插入 [diag] frame 日志')
 PY
-echo "  重新编译： cd $WS && colcon build --packages-select frontend --cmake-args -DCMAKE_BUILD_TYPE=Release"
+echo "  重新编译： cd $REPO && colcon build --packages-select frontend --cmake-args -DCMAKE_BUILD_TYPE=Release"

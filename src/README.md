@@ -1,4 +1,4 @@
-# `src/` 地图（15 个目录 / 23 个包）
+# `src/` 地图（7 个域目录 / 49 个包）
 
 > **2026-11-13 整理**：清了 `__pycache__`（13 个）与空目录（**注意：`*/config` 是 CMake `install(DIRECTORY)` 的目标，已恢复**）。
 > **目录没有重排**——原因见文末「为什么不按分类重排」。
@@ -24,6 +24,7 @@
 | 包 | 状态 |
 |---|---|
 | **`rm_zlio_bridge/`** | **在用**：z-localization 位姿 → TF、速度 → 控制器；`vel_diag` 速度链诊断 |
+| `zlio/{frontend,backend,localization_interfaces,bringup}` | **在用**：z-localization 源码已并入主仓（原外部工作空间）；GPL-2.0，详见 `zlio/README.md` |
 | `rm_localization/small_point_lio`、`lio_tf_adapter` | 备选 LIO（`lio:=small_point_lio` 时才用）|
 | `rm_localization/gicp_registration`、`icp_registration` | 备选重定位（`localization:=gicp`）|
 | `rm_localization/slam_toolbox`、`cartographer*`、`lio_sam` | 历史建图方案（`mapper:=` 可切，现在用 zlio）|
@@ -93,7 +94,7 @@ src/
 │                 rm_plan_msgs · rm_mpc_controller · rm_utils
 ├── bringup/      rm_nav_bringup（launch / map / PCD / urdf / rviz）
 ├── perception/   rm_perception（patchwork · cloud_accumulator · pointcloud_to_laserscan …）
-├── localization/ rm_localization（+3 子模块）· rm_zlio_bridge
+├── localization/ rm_localization（+3 子模块）· rm_zlio_bridge · zlio（frontend/backend/…）
 ├── simulation/   robot_models / sensor_models / sim_env / sim_plugins
 ├── driver/       rm_driver（livox_ros_driver2 子模块）
 └── vendor/       vendor_navi_bit（BIT 三包）· rog_map

@@ -30,6 +30,7 @@
 | `src/simulation/sim_env/hzmi_rm_simulation` | 本项目（场地/机器人模型改编自 PB 与 RM 公开场地资源） | 随本仓（见 §四-5） | 本仓直接管理 | 更名、2026 场地、参数外置 |
 | `src/nav/rm_navigation/fake_vel_transform`、`src/localization/rm_localization/icp_registration`、`src/localization/rm_localization/lio_tf_adapter`、`src/nav/rm_navigation/rm_navigation`、`src/bringup/rm_nav_bringup` | 本项目（思路参考 CSU-RM-Sentry 等） | 随本仓（MIT） | 本仓直接管理 | 编排、参数回归、接口适配、TF 契约适配 |
 | `src/localization/rm_localization/small_point_lio`（**参与编译**：`lio:=small_point_lio` 槽位） | Yancey2023/small_point_lio（© 2025 Yingjie Huang，东莞理工学院 ACE 战队；Point-LIO 的 2~3× 加速变体） | **MIT**（`LICENSE.txt`："The MIT License (MIT) / Copyright (c) 2025 Yingjie Huang"；GitHub API `license.spdx_id = MIT`，`package.xml` 亦声明 MIT） | 官方源码 vendored（去 `.git`），**pinned commit `688d75cfa780049ae532e5100ca64f46ad8b1a93`**（分支 `ros2`，2026-08-31「fix bugs」，上游无 tag ⇒ 只能 pin commit） | ① 新增 `config/mid360_sim.yaml`（仿真外参/单位/话题）；② `src/lidar_adapter/livox_custom_msg.h` **本地补丁**：`timebase == 0` 时退回 `header.stamp`（我们的仿真插件不填 timebase，不补丁则一条 odom 都不发 —— 3 行改动，已在该文件内注明 `[HzMi 本地补丁]`）；**无其它源码改动**。clone 命令、契约表与回退见 `docs/lio_slots.md` |
+| `src/localization/zlio/{frontend,backend,localization_interfaces,bringup}`（原 `third_party/z-localization`；**参与编译**，主链 `bringup_zlio.launch.py` 使用） | mozihe/z-localization（T-DT 定位/建图栈） | **GPL-2.0**（`src/localization/zlio/LICENSE` = 上游 GPL-2.0 全文） | 官方源码并入主仓（去 `.git`），去掉上游自带 `livox_ros_driver2` 副本，复用本仓 `src/driver/rm_driver/livox_ros_driver2` | 目录扁平化；CMake 相对路径 `../../` → `../`；上游 `bringup.launch.py` 的 `launch_ROS2/` → 本仓驱动的 `launch/`；本地已有 frontend 诊断日志补丁 |
 | `src/perception/rm_perception/patchwork_ground_segmentation/thirdparty/patchwork-plusplus`（**参与编译**：该包静态库 `patchworkpp_ground_seg`；槽位 `ground:=patchwork`） | url-kaist/patchwork-plusplus（© 2024 Urban Robotics Lab. @ KAIST；Patchwork++ IROS'22） | **BSD-2-Clause**（`LICENSE` 全文 + GitHub API `license.spdx_id = "BSD-2-Clause"`） | 官方源码 vendored 子集（去 `.git`），**pinned commit `3e6903a1d5537a4cc2ace897b0bbb98a92d6014c` = tag `v1.4.1`**（2026-05-23，上游无更合适的稳定点 ⇒ pin tag） | **上游 `.h/.cpp` 无源码改动**；只替换了构建入口（自写 `CMakeLists.txt`，**不用上游的 `cpp/CMakeLists.txt`** —— 它默认 `FetchContent` 从 gitlab 下载 Eigen 3.4.0，构建期联网）；未取 `cpp/patchwork/**`（经典 Patchwork）、`python/**`、examples、KITTI `data/**`；⚠ **上游自带 ROS 2 wrapper `ros/**` 明确不 vendor** —— `ros/package.xml` 写 GPL-3.0 而 `ros/LICENSE` 是 MIT，两处矛盾、许可不清 ⇒ 我们自己写薄节点，只依赖 BSD-2 的 `cpp/**`。clone 命令、告警处理与已知行为见包内 `thirdparty/patchwork-plusplus/VENDORING.md`，槽位/A-B/回退见 `docs/ground_segmentation_slots.md` |
 | `third_party/fast_lio` | hku-mars/FAST_LIO | GPL-2.0 | 原版参考（不编译） | — |
 | `third_party/point_lio` | hku-mars/Point-LIO | BSD-3-Clause | 原版参考（不编译） | — |
@@ -44,7 +45,7 @@
 | MIT / BSD-3-Clause | 保留版权声明与许可证文本即可（本仓已保留） |
 | Apache-2.0 | 保留 LICENSE/NOTICE，并**声明我们做过修改**（本文件即该声明） |
 | LGPL-2.1（slam_toolbox） | 正常调用/链接无碍；对外分发二进制需保证可替换/提供对应源码 |
-| **GPL-2.0（FAST-LIO）** | **若对外分发二进制（仿真镜像、真车交付包等），必须同时提供完整对应源码**，且不得修改许可证与署名。源码在本仓库中已具备 |
+| **GPL-2.0（FAST-LIO、zlio）** | **若对外分发二进制（仿真镜像、真车交付包等），必须同时提供完整对应源码**，且不得修改许可证与署名。源码在本仓库中已具备；zlio 的完整对应源码在 `src/localization/zlio/`，并保留上游 `LICENSE` |
 
 ## 四、已知不规范项（登记待处理）
 
@@ -53,7 +54,8 @@
 3. **costmap_converter 缺 LICENSE 文件**：上游（含所用 fork）仅有 `package.xml` 的 `<license>BSD</license>`、无许可证文本。因其为 git 子模块（不便于向内添加文件），此处登记而不修改；建议向上游提 issue，或后续用自有 fork 补文本；
 4. **imu_complementary_filter 缺 LICENSE**：已从上游 `ccny-ros-pkg/imu_tools` 取回 `LICENSE.bsd`（BSD-3-Clause）补入；
 5. **本仓自身许可证已明确（2026-09）**：顶层 `LICENSE` = **MIT ©2026 HzMi（赫兹矩阵）**；`hzmi_rm_simulation`、`icp_registration`、`rm_navigation` 的 `package.xml` 已由 `TODO` 更新为 `MIT`（`fake_vel_transform`、`rm_nav_bringup` 原本即为 MIT）。各 `package.xml` 的 `<maintainer>`/`<author>` 仍保留上游原作者署名（Lihan Chen / zcf / fyt），这是对各包来源的尊重；如团队希望补充本方维护者，可另行追加；
-6. **FAST_LIO 自有 fork 为快照根**：仅 2 个提交，未保留上游提交历史（提交信息已注明基于 `5d9dc72`）。如需完整血统，可在 GitHub 对上游点一次 **Fork** 后叠加我等适配提交，并更新 `.gitmodules` 与 pin。
+  6. **FAST_LIO 自有 fork 为快照根**：仅 2 个提交，未保留上游提交历史（提交信息已注明基于 `5d9dc72`）。如需完整血统，可在 GitHub 对上游点一次 **Fork** 后叠加我等适配提交，并更新 `.gitmodules` 与 pin。
+  7. **zlio 以 GPL-2.0 并入 MIT 仓库**：`src/localization/zlio/` 是 GPL-2.0 组件，顶层 MIT `LICENSE` 不覆盖它；对外分发时需按 GPL-2.0 履行源码提供/许可证保留义务（详见该目录 `README.md` 与 `LICENSE`）。
 
 ## 五、维护约定
 

@@ -14,9 +14,9 @@
 
 用法：
     python3 tools/scripts/regress/robot11_mesh_inventory.py \
-        --meshes src/simulation/rm_simulation/robot11_description/meshes \
-        --json src/simulation/rm_simulation/robot11_description/inventory/mesh_inventory.json \
-        --md   src/simulation/rm_simulation/robot11_description/inventory/mesh_inventory.md
+        --meshes src/simulation/robot_models/robot11_description/meshes \
+        --json src/simulation/robot_models/robot11_description/inventory/mesh_inventory.json \
+        --md   src/simulation/robot_models/robot11_description/inventory/mesh_inventory.md
 退出码 0 = 全部解析成功。
 """
 
@@ -233,8 +233,8 @@ def write_markdown(recs, out, meta):
     L = []
     L.append('# robot11 mesh inventory（自动生成，勿手改）\n')
     L.append('生成命令：`python3 tools/scripts/regress/robot11_mesh_inventory.py '
-             '--meshes src/simulation/rm_simulation/robot11_description/meshes '
-             '--json src/simulation/rm_simulation/robot11_description/inventory/mesh_inventory.json '
+             '--meshes src/simulation/robot_models/robot11_description/meshes '
+             '--json src/simulation/robot_models/robot11_description/inventory/mesh_inventory.json '
              '--md .tmp_robot11/inventory/robot11_mesh_inventory.md`\n')
     L.append('解析器：**自带**（binary STL：80 B header + uint32 计数 + 50 B/三角，计数与文件长度互校）；'
              '`trimesh %s` 仅作水密/欧拉数/体积/连通体交叉校验。\n'
@@ -296,9 +296,9 @@ def write_markdown(recs, out, meta):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--meshes', default='src/simulation/rm_simulation/robot11_description/meshes')
-    ap.add_argument('--json', default='src/simulation/rm_simulation/robot11_description/inventory/mesh_inventory.json')
-    ap.add_argument('--md', default='src/simulation/rm_simulation/robot11_description/inventory/mesh_inventory.md')
+    ap.add_argument('--meshes', default='src/simulation/robot_models/robot11_description/meshes')
+    ap.add_argument('--json', default='src/simulation/robot_models/robot11_description/inventory/mesh_inventory.json')
+    ap.add_argument('--md', default='src/simulation/robot_models/robot11_description/inventory/mesh_inventory.md')
     ap.add_argument('--only', default='', help='只跑这些（逗号分隔的 mesh 名，不含 .STL）')
     a = ap.parse_args()
 

@@ -46,7 +46,7 @@ tar -C . -cf - \
     src | tar -C "$DST" -xf -
 if [ "$WITH_SIM" = 0 ]; then
   echo "   --no-sim：删除 rm_simulation"
-  rm -rf "$DST/src/simulation/rm_simulation"
+  rm -rf "$DST/src/simulation"
 fi
 
 echo "== 2/5 放地图（已验证的 2D 图）"

@@ -20,7 +20,7 @@ while [ ! -d "$REPO/.git" ] && [ "$REPO" != "/" ]; do REPO="$(dirname "$REPO")";
 
 set +u
 cd "$REPO"
-PLUG=src/simulation/rm_simulation/livox_laser_simulation_RO2/src/livox_points_plugin.cpp
+PLUG=src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp
 cp "$PLUG" .tmp_tiltmount/plugin.keep
 trap 'cp .tmp_tiltmount/plugin.keep "$PLUG"; echo "[batch] 已还原插件源码"' EXIT
 

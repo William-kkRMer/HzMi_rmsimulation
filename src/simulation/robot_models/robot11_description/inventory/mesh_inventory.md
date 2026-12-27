@@ -1,6 +1,6 @@
 # robot11 mesh inventory（自动生成，勿手改）
 
-生成命令：`python3 tools/scripts/regress/robot11_mesh_inventory.py --meshes src/simulation/rm_simulation/robot11_description/meshes --json src/simulation/rm_simulation/robot11_description/inventory/mesh_inventory.json --md .tmp_robot11/inventory/robot11_mesh_inventory.md`
+生成命令：`python3 tools/scripts/regress/robot11_mesh_inventory.py --meshes src/simulation/robot_models/robot11_description/meshes --json src/simulation/robot_models/robot11_description/inventory/mesh_inventory.json --md .tmp_robot11/inventory/robot11_mesh_inventory.md`
 
 解析器：**自带**（binary STL：80 B header + uint32 计数 + 50 B/三角，计数与文件长度互校）；`trimesh 4.11.0` 仅作水密/欧拉数/体积/连通体交叉校验。
 
@@ -33,7 +33,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/base_link.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/base_link.STL` |
 | 字节 / sha256 | 103911384 / `3a76fd4269064f62b196ab3ddfe967b0ed20a1d9998d21d3cf2c17a0a3fda5a1` |
 | 格式 | binary（header 计数 2078226，按字节数反推 2078226，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 2078226 / 1027078 |
@@ -53,7 +53,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l10.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l10.STL` |
 | 字节 / sha256 | 1882484 / `701ba5fcc80f2b92f57cb056966c48c8e6ca81dfdb097775031570426b591207` |
 | 格式 | binary（header 计数 37648，按字节数反推 37648，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 37648 / 17828 |
@@ -73,7 +73,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l11.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l11.STL` |
 | 字节 / sha256 | 8822984 / `f4de025b574e240cbb53c2df1d30395c1e333c2ceafc1ff7f87024e007145dd9` |
 | 格式 | binary（header 计数 176458，按字节数反推 176458，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 176458 / 86929 |
@@ -93,7 +93,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l12.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l12.STL` |
 | 字节 / sha256 | 3437084 / `13cf2b869428a8db02ca77f7f05c4424f9512ded5cb65b83467c44300d84fd83` |
 | 格式 | binary（header 计数 68740，按字节数反推 68740，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 68740 / 34634 |
@@ -113,7 +113,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l2.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l2.STL` |
 | 字节 / sha256 | 4477884 / `a3f5a04054e2d4788cb547c39d3016a585055b53d1bbb2581494adb2695a94cf` |
 | 格式 | binary（header 计数 89556，按字节数反推 89556，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 89556 / 44273 |
@@ -133,7 +133,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l3.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l3.STL` |
 | 字节 / sha256 | 4440084 / `04d4b1864166a6d1f03d47c0dde4fb153bea88d05b7c5ea71beb9376266bf6c1` |
 | 格式 | binary（header 计数 88800，按字节数反推 88800，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 88800 / 43913 |
@@ -153,7 +153,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l4.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l4.STL` |
 | 字节 / sha256 | 4561784 / `e021577401b047d6b034c4588fe59b49fec15811f5977a4b819631ea8327d1a5` |
 | 格式 | binary（header 计数 91234，按字节数反推 91234，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 91234 / 45100 |
@@ -173,7 +173,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l5.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l5.STL` |
 | 字节 / sha256 | 4512584 / `1d903bdd0f2125f61dc2e1a6dc102fb4164955be14d110240283e8bc7f516ca5` |
 | 格式 | binary（header 计数 90250，按字节数反推 90250，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 90250 / 44608 |
@@ -193,7 +193,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l6.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l6.STL` |
 | 字节 / sha256 | 1221884 / `c5ccab5c8e6a12fdb2e710942d01eb0130b657cae6275071dcf6f70524019190` |
 | 格式 | binary（header 计数 24436，按字节数反推 24436，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 24436 / 11780 |
@@ -213,7 +213,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l7.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l7.STL` |
 | 字节 / sha256 | 1266284 / `39ffdecc71735a91af8d50ac4b71deda9f7df8709cde648cef78da3a0fdf8a26` |
 | 格式 | binary（header 计数 25324，按字节数反推 25324，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 25324 / 12224 |
@@ -233,7 +233,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l8.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l8.STL` |
 | 字节 / sha256 | 1266284 / `b6dbcd1e17621bfdbe94e51a097bfbebd79e0b581b4a7ca9ba3ff4688152668e` |
 | 格式 | binary（header 计数 25324，按字节数反推 25324，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 25324 / 12224 |
@@ -253,7 +253,7 @@
 
 | 项 | 值 |
 |---|---|
-| 文件 | `src/simulation/rm_simulation/robot11_description/meshes/l9.STL` |
+| 文件 | `src/simulation/robot_models/robot11_description/meshes/l9.STL` |
 | 字节 / sha256 | 1266284 / `9258bd59e7109528d71f7d995b171b191af498d6c485f5091ef93c4c60e786e1` |
 | 格式 | binary（header 计数 25324，按字节数反推 25324，一致 ✅） |
 | 三角形 / 顶点（量化去重后） | 25324 / 12224 |

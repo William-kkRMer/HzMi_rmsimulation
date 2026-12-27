@@ -9,7 +9,7 @@
 
     ⚠️ 包名**必须**是 robot11：用户的 URDF 里写死了 `package://robot11/meshes/&lt;name&gt;.STL`，
     而 `package://` 的解析键就是**包名**（与目录名无关）。目录名 `robot11_description/`
-    只表达"这是一个 description 包"，让它在 src/simulation/rm_simulation/ 下与其它仿真资产包并列。
+    只表达"这是一个 description 包"，让它在 src/simulation/ 下与其它仿真资产包并列。
   </description>
   <maintainer email="lihanchen2004@163.com">Lihan Chen</maintainer>
   <license>MIT</license>

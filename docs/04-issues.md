@@ -548,7 +548,7 @@ GICP 判据**不是**起因：撞之前它**采纳率 100%**（`~/converged` 恒
 
 ### 2.2 (d) 地图：**成立，而且是"致命那一击"的真正原因（大声说）**
 
-**做法**：把仿真场地网格 `src/simulation/rm_simulation/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl`
+**做法**：把仿真场地网格 `src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl`
 （45 900 三角形、毫米单位）按 world 文件头注的 `<scale>0.001</scale>` + z 抬升 1.6413436 m 还原成米，
 用重心坐标栅格化成"每 5 cm 格的最高**可站立面**高度"，再与静态图占用、`/scan`、真值轨迹逐点对齐
 （`tools/scripts/regress/field_mesh_vs_map.py`，§6 ⑤）。
@@ -2099,7 +2099,7 @@ apt-cache search ros-humble-elevation          # → 无输出（Humble 没有 e
 | 项 | 设计 |
 |---|---|
 | **数据源** | 同一张高程图，但**必须保留"每格的上表面与下表面"两个高度**（或至少"头顶最近表面的高度"）。**【推断】** 这是 2.5D 表示**唯一必须打补丁**的地方：标准 elevation map 一个 (x,y) 只有一个 `elevation` ⇒ 要加一个 `ceiling_height` / `free_height` 层。这正是"2.5D 表达不了多层结构"那句限制的具体形态 |
-| **本车真实尺寸（**【事实】** 从 URDF/xacro 读出来的，不是估的）** | `src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`：<br>· `base_link` 碰撞盒 `box size="0.2 .3 .1"`，`origin xyz="0 0 0.05"` ⇒ z ∈ **[0, 0.10]**（相对 base_link）<br>· 4 个轮子 `cylinder length=0.05 radius=0.06`（`:5-6` 的 `xacro:property`），轮心在 z=0 ⇒ **轮半径 0.06 m**（= base_link 离地高度，`docs/worlds.md` §2.4 实测 `/odom_ground_truth` z = 0.0600）<br>· `imu_link` 碰撞盒 `box size="0.05 0.05 0.05"`，`origin (0.12, 0, 0.125)` ⇒ 顶到 **z = 0.15**<br>· Livox 装在 `base_link + (0.12, 0, 0.175)`（`xacro:arg xyz` 默认 = 实测值）；雷达本体 `box 0.1×0.06×0.06`（`src/simulation/rm_simulation/livox_laser_simulation_RO2/urdf/mid360.xacro`）⇒ 顶部到 **z ≈ 0.175 + 0.049 = 0.224 m**<br>⇒ **碰撞包络高度 ≈ 0.224 m（四舍五入取 0.23 m 做安全余量）**；横向 **0.2 × 0.3 m**（nav2 用的 `robot_radius: 0.22` 取的是"≈真实车体半径 0.2"的圆，见 `nav2_params_sim_base.yaml` 注释）<br>⚠ **真车不一样**：`sentry_robot_real.xacro` 里 Livox 在 `base_link + (0.0, 0.045, 0.49)` ⇒ **实车雷达面高 0.49 m、整车更高**。["哪个高度该进判据" 见 §8 第 3 条] |
+| **本车真实尺寸（**【事实】** 从 URDF/xacro 读出来的，不是估的）** | `src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro`：<br>· `base_link` 碰撞盒 `box size="0.2 .3 .1"`，`origin xyz="0 0 0.05"` ⇒ z ∈ **[0, 0.10]**（相对 base_link）<br>· 4 个轮子 `cylinder length=0.05 radius=0.06`（`:5-6` 的 `xacro:property`），轮心在 z=0 ⇒ **轮半径 0.06 m**（= base_link 离地高度，`docs/worlds.md` §2.4 实测 `/odom_ground_truth` z = 0.0600）<br>· `imu_link` 碰撞盒 `box size="0.05 0.05 0.05"`，`origin (0.12, 0, 0.125)` ⇒ 顶到 **z = 0.15**<br>· Livox 装在 `base_link + (0.12, 0, 0.175)`（`xacro:arg xyz` 默认 = 实测值）；雷达本体 `box 0.1×0.06×0.06`（`src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro`）⇒ 顶部到 **z ≈ 0.175 + 0.049 = 0.224 m**<br>⇒ **碰撞包络高度 ≈ 0.224 m（四舍五入取 0.23 m 做安全余量）**；横向 **0.2 × 0.3 m**（nav2 用的 `robot_radius: 0.22` 取的是"≈真实车体半径 0.2"的圆，见 `nav2_params_sim_base.yaml` 注释）<br>⚠ **真车不一样**：`sentry_robot_real.xacro` 里 Livox 在 `base_link + (0.0, 0.045, 0.49)` ⇒ **实车雷达面高 0.49 m、整车更高**。["哪个高度该进判据" 见 §8 第 3 条] |
 | **判据** | 每格：`free_height = ceiling_z − ground_z`；`可过 ⟺ free_height > robot_height + margin`。<br>**【推断】** 初始建议 `robot_height = 0.23 m`（仿真包络四舍五入）、`margin = 0.10 m` ⇒ **阈值 0.33 m**；**但这个值必须在实车/新场地重新定**（§8 第 3 条） |
 | **为什么 nav2 的 2D 层没有这个概念** | nav2 costmap 是纯 2D 栅格，**z 被压掉了**。现有参数里的 `max_obstacle_height: 2.0` **不是**"限高"：它的语义是"把 2 m 以上的点当噪声丢掉"（`nav2_params_sim_base.yaml` 里 `obstacle_layer` 与 `stvl_layer` 都是 2.0），**不控制机器人能不能从下面钻过去**。<br>**【事实】** `min_obstacle_height: 0.0` 是 2026-09-24 为"保住 0.4 m 矮墙"专门从 0.2 调低的（同文件注释），说明这些高度带是在"**把什么当地面上的障碍**"这一维上做取舍，**与"头顶"无关** |
 | **输出** | `free_height` 层（float）+ 三档：`可过` / `高风险（触发减速或行为）` / `不可过（致命）` |
@@ -2150,7 +2150,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
 
 ### 5.1 为什么这是"别人没有"的东西
 
-**【事实】** `src/simulation/rm_simulation/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl`
+**【事实】** `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl`
 就是 Gazebo **实际加载的那份几何**（`GAZEBO_MODEL_PATH` 指向 `<share>/hzmi_rm_simulation/meshes`，
 见 `docs/worlds.md` §2.3），sha256 `cc723f3156999598127dfd34d1467767773708ecd46e78f6ad4c40de597d0846`。
 **【事实】** 它的换算口径已经完全定死：**毫米单位**、`<scale>0.001`、`<visual>/<collision>` pose
@@ -2391,7 +2391,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
    * 怎么确认：先在**离线回放**（`ros2 bag play` + 只起 `bt_navigator` + 假 costmap）里验 BT 分支，
      再 `mode:=nav` 单次跑，**最后**才 A/B。**【推断】** 这一步之前不动 BT。
 6. **【待测】坑底/洼地的传感器覆盖（落空层的"看得见"前提）。**
-   * 已知：**【事实】** MID360 的**下视 FOV 只有 −7.22°**（`src/simulation/rm_simulation/livox_laser_simulation_RO2/urdf/mid360.xacro` 的
+   * 已知：**【事实】** MID360 的**下视 FOV 只有 −7.22°**（`src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro` 的
      `<vertical><min_angle>${-7.22/180*M_PI}</min_angle>`），且 `docs/issues_and_findings.md` #26 的几何结论：
      "高 h 的墙需 `d ≥ (0.226 − h)/tan 7°`（h=0.15 m→0.62 m）⇒ **越近越看不见**"。
      **【推断】** 同一个几何对"坑"更狠：站在坑沿上，**坑底**在雷达的 −7.22° 以下 ⇒ **根本扫不到**。
@@ -2480,7 +2480,7 @@ BT 只读结论。否则调一次阈值要改两处，且两处会漂。
 | `ground` 槽位默认 **linefit**、不换的 5 个条件 | 同上 §4.1 / §7.1 / §7.2 |
 | `/segmentation/ground` 每帧只有 **~700 点**（≈11 KB） | `docs/issues_and_findings.md` #25 的更正 |
 | `p2l range_min` 历史 `0.45 → 0.2 → 0.12 → 0.05`；"45 cm 盲区已不存在" | `docs/algorithm_matrix.md` §七（2026-09-21 行）；`docs/stvl_local_costmap.md` §168/§232 |
-| MID360 下视 FOV **−7.22°**、"越近越看不见" | `src/simulation/rm_simulation/livox_laser_simulation_RO2/urdf/mid360.xacro`；`docs/issues_and_findings.md` #26 |
+| MID360 下视 FOV **−7.22°**、"越近越看不见" | `src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro`；`docs/issues_and_findings.md` #26 |
 | 2.5D 空缺槽位：`rm_elevation_map` / `rm_costmap_layers` | `docs/algorithm_matrix.md` §一.1 / §六；`docs/architecture.md` §3.2.7 |
 | 维度决策：导航层**继续 2D**、2.5D 只两处增量、3D 不进在线决策 | `docs/algorithm_matrix.md` §8.2 |
 | 图层槽位真值表与 `enabled` 生成逻辑 | `src/nav/rm_navigation/rm_navigation/launch/navigation_launch.py:50-62, 86-106` |
@@ -2503,7 +2503,7 @@ apt-cache search ros-humble-elevation      # 期望：空（Humble 无 apt 包�
 #    二进制 STL：80 B 头 + uint32 面数 + 每面 50 B（3f 法向 + 9f 顶点 + uint16）
 python3 - <<'PY'
 import numpy as np, struct
-p='src/simulation/rm_simulation/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl'
+p='src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl'
 d=open(p,'rb').read(); n=struct.unpack('<I',d[80:84])[0]
 arr=np.frombuffer(d,dtype=np.uint8,count=n*50,offset=84).reshape(n,50)
 T=np.frombuffer(arr[:,12:48].tobytes(),dtype='<f4').reshape(n,3,3).astype(float)*0.001
@@ -4565,7 +4565,7 @@ tools/scripts/localization/run_nav_smoke_regress.sh:44,60: pkill -9 -x gzserver
 | # | 机制 | 落点（文件 / 键） | 贡献的解析根 | 生效范围 |
 |---|---|---|---|---|
 | (a) **启动侧** | `rm_nav_bringup/launch/bringup_sim.launch.py` 与 `hzmi_rm_simulation/launch/rm_simulation.launch.py` 里的 `_gazebo_model_path_setup()`（`OpaqueFunction`，**必须排在 include gzserver/gzclient 之前**），用 `AppendEnvironmentVariable('GAZEBO_MODEL_PATH', …)` | `<install>/robot11/share`（= `os.path.dirname(get_package_share_directory('robot11'))`） | 只有 `robot:=robot11`（真带 `<mesh>` 视觉的槽位）会执行；默认模型 / `hzmirm` 一条都不加 ⇒ 它们的 env / 日志 / 时序**逐字节不变**；追加不覆盖用户原值；用户已手工 export 过同一目录时幂等跳过 |
-| (b) **包侧** | `src/simulation/rm_simulation/robot11_description/package.xml`：`<export><gazebo_ros gazebo_model_path="${prefix}/.."/></export>` | `<install>/robot11/share/robot11/..`（同一个目录，字面量带 `..`） | **任何** gazebo 入口都吃得到：本仓 launch、裸 `ros2 launch gazebo_ros gzserver.launch.py` / `gzclient.launch.py`、`gz sim`（实现：`/opt/ros/humble/lib/gazebo_ros/gazebo_ros_paths.py` 扫描各包 package.xml 后把 `${prefix}` 换成本包 share，再拼进 `ExecuteProcess` 的 `additional_env`） |
+| (b) **包侧** | `src/simulation/robot_models/robot11_description/package.xml`：`<export><gazebo_ros gazebo_model_path="${prefix}/.."/></export>` | `<install>/robot11/share/robot11/..`（同一个目录，字面量带 `..`） | **任何** gazebo 入口都吃得到：本仓 launch、裸 `ros2 launch gazebo_ros gzserver.launch.py` / `gzclient.launch.py`、`gz sim`（实现：`/opt/ros/humble/lib/gazebo_ros/gazebo_ros_paths.py` 扫描各包 package.xml 后把 `${prefix}` 换成本包 share，再拼进 `ExecuteProcess` 的 `additional_env`） |
 
 **哪条在实际运行里干活？** 实测（§5.1.3 的 env dump）一次 `robot:=robot11` 的 launch 跑起来后，
 gzserver/gzclient 的 env 是：
@@ -6830,7 +6830,7 @@ grep -oh -- '-O[0-9s]' build/<pkg>/CMakeFiles/*/flags.make | sort -u
 | `cartographer_ros` | `Release`→`Release` | `-O3`→`-O3` | yes→yes | `src/localization/rm_localization/cartographer_ros` | 建图槽（本来就好） |
 | **`gicp_registration`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/localization/rm_localization/gicp_registration` | **热：GICP 配准（localization:=gicp）** |
 | **`icp_registration`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/localization/rm_localization/icp_registration` | **热：ICP 配准（localization:=icp）** |
-| **`ros2_livox_simulation`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/simulation/rm_simulation/livox_laser_simulation_RO2` | **热：Gazebo 雷达插件（仿真常驻，出 30k 点/帧）** |
+| **`ros2_livox_simulation`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/simulation/sensor_models/livox_laser_simulation_RO2` | **热：Gazebo 雷达插件（仿真常驻，出 30k 点/帧）** |
 | **`livox_ros_driver2`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/driver/rm_driver/livox_ros_driver2/src` | **热：真机雷达驱动 + `CustomMsg` 序列化** |
 | **`fake_vel_transform`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/nav/rm_navigation/fake_vel_transform` | 常驻（TF/速度变换，计算量小；带 `-Werror`） |
 | **`lio_tf_adapter`** | ``→`Release` | **`NONE`→`-O3`** | **NO→yes** | `src/localization/rm_localization/lio_tf_adapter` | 常驻（TF 适配，计算量小） |
@@ -6847,7 +6847,7 @@ grep -oh -- '-O[0-9s]' build/<pkg>/CMakeFiles/*/flags.make | sort -u
 | `costmap_converter_msgs` | ``→`Release` | `NONE`→**`-O3`** | NO→**yes** | `src/nav/rm_navigation/costmap_converter/costmap_converter_msgs` | 消息序列化代码 |
 | `rm_nav_bringup` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/bringup/rm_nav_bringup` | **纯安装包**（只有 launch/params，无编译目标）⇒ 无意义 |
 | `rm_navigation` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/nav/rm_navigation/rm_navigation` | 纯 Python/params ⇒ 无意义 |
-| `hzmi_rm_simulation` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/simulation/rm_simulation/hzmi_rm_simulation` | 纯 URDF/world ⇒ 无意义 |
+| `hzmi_rm_simulation` | ``→`Release` | `NONE`→`NONE` | NO→NO | `src/simulation/sim_env/hzmi_rm_simulation` | 纯 URDF/world ⇒ 无意义 |
 | `cartographer_ros_msgs` | ``→``（未动） | `NONE` | NO | `src/localization/rm_localization/cartographer_ros/cartographer_ros_msgs`（**已不存在**） | ⚠️ 陈旧残留，见 §1.5 |
 
 **不在上表里的东西：**
@@ -9007,7 +9007,7 @@ src/driver/rm_driver/livox_ros_driver2/src/config/MID360_config.json    # 第 28
 **本仓内相关**
 
 12. [`gazebo_sim_migration_plan.md``gazebo_sim_migration_plan.md` —— Humble↔Fortress、`gpu_lidar` 图案裁决、无 GPU 裁决、R0/R1/R3 决策表、**我们自己的 Bullet BVH 实测**（§9）
-13. `src/simulation/rm_simulation/livox_laser_simulation_RO2/` —— 我们 Classic 插件的 CSV 读取、方向公式、滚动窗口（本轮 F7 的对拍基线）
+13. `src/simulation/sensor_models/livox_laser_simulation_RO2/` —— 我们 Classic 插件的 CSV 读取、方向公式、滚动窗口（本轮 F7 的对拍基线）
 
 ---
 
@@ -9066,7 +9066,7 @@ Finished <<< rmagine_gazebo_plugins [9.19s]
 | **P8** | 同上 `:160-168` | `ray_backend=physics` 分支：Fortress 下改为 `gzerr` + `return`（明确报"需要 gz-sim8+"），不再静默 | F1/§5 第 3 项 |
 | **P9** | 同上 `:192-198` / `:257-266` / `:308-321` / `:328-347` | 四处 physics 路径（初始 `RaycastData` 组件、PreUpdate 清空、PreUpdate 填 ray、PostUpdate 读结果）全部 `#if` 掉 | 同上 |
 | **P10** | 同上 `:652-663` | `GZ_ADD_PLUGIN` / `GZ_ADD_PLUGIN_ALIAS` → `RMAGINE_GZ_ADD_PLUGIN` / `…_ALIAS` | F5（§5 第 2 项） |
-| **P11** | SDF（**新写的** `mid360_rmuc.sdf`，改的是配置不是代码） | `<csv_file>` 指到 `src/simulation/rm_simulation/livox_laser_simulation_RO2/scan_mode/mid360.csv`；`samples 30000`；`point_rate 300000`；`min/max_range 0.1/40`；`frame_id livox_frame`；`output_yaw 0`；`publish_pointcloud_type 3` | F7 + §5 第 5/6 项 |
+| **P11** | SDF（**新写的** `mid360_rmuc.sdf`，改的是配置不是代码） | `<csv_file>` 指到 `src/simulation/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv`；`samples 30000`；`point_rate 300000`；`min/max_range 0.1/40`；`frame_id livox_frame`；`output_yaw 0`；`publish_pointcloud_type 3` | F7 + §5 第 5/6 项 |
 
 **没有动的**（比预期少）：
 - `components/RaycastData` 之外的 `gz::sim`/`gz::math`/`gz::msgs`/`gz::transport` API **一处都没改**——`worldPose()`、`Model::LinkByName()`、`ISystemPostUpdate` 签名、`<sensor type="custom">` 在 gz-sim6 全部存在（F4 复核通过）。
@@ -9136,7 +9136,7 @@ Error [Converter.cc:156] Unable to convert from SDF version 1.10 to 1.9
 
 #### 10.4.7 新增坑③：**本仓 `RMUC2026_world/model.config` 的 `<sdf>` 是空的，Fortress 直接拒收整个世界**
 
-本仓 `src/simulation/rm_simulation/hzmi_rm_simulation/meshes/RMUC2026_world/model.config` 里写的是：
+本仓 `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/model.config` 里写的是：
 
 ```xml
 <sdf version="1.7"></sdf>

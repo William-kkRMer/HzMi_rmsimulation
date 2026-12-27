@@ -10,7 +10,7 @@ RTF 0.20 → 1.002、峰值内存 759 MB → 173 MB），**但视觉侧一个字
 仿真"的最后一块。
 
 本工具做的是**只改渲染代价、不改任何会改变仿真行为的几何**：
-  · 输入 = `src/simulation/rm_simulation/robot11_description/meshes/<name>.STL`（**只读**，一个字节不动）；
+  · 输入 = `src/simulation/robot_models/robot11_description/meshes/<name>.STL`（**只读**，一个字节不动）；
   · 输出 = `meshes/decimated/<name>.stl`（binary STL，三角形数按预算上限截断）；
   · 不动的：`<inertial>`（质量/惯量）、`<collision>`（Phase 1/3 的基本体）、
     每个 `<visual>` 的 `<origin>`、单位、坐标系、mesh 文件名前缀。
@@ -68,7 +68,7 @@ import time
 import numpy as np
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
-PKG = os.path.join(REPO, 'src/simulation/rm_simulation/robot11_description')
+PKG = os.path.join(REPO, 'src/simulation/robot_models/robot11_description')
 MESHES = os.path.join(PKG, 'meshes')
 DEFAULT_OUT = os.path.join(MESHES, 'decimated')
 INVENTORY = os.path.join(PKG, 'inventory', 'visual_decimation.json')
@@ -302,7 +302,7 @@ def _fov_eval(mesh_path, tilt_axis, max_range, n_rays, local_m=0.13):
     key = (tilt_axis, n_rays)
     if key not in _FOV_CACHE:
         _FOV_CACHE[key] = fov.load_pattern(
-            os.path.join(REPO, 'src/simulation/rm_simulation/livox_laser_simulation_RO2/scan_mode/mid360.csv'),
+            os.path.join(REPO, 'src/simulation/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv'),
             n_rays)
     dirs = _FOV_CACHE[key]
     tris = fov.read_stl(mesh_path)

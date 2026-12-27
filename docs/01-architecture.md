@@ -536,7 +536,7 @@ nav2 的扩展点（都是插件）：`nav2_costmap_2d::Layer` / `CostmapFilter`
   > 共用。mapping 后端（slam_toolbox / cartographer 在线建图 / cloud_accumulator）暂时仍在
   > `bringup_sim.launch.py` 内。
 
-> 平台外参已移至 `src/simulation/rm_simulation/hzmi_rm_simulation/config/measurement_params_sim.yaml`；
+> 平台外参已移至 `src/simulation/sim_env/hzmi_rm_simulation/config/measurement_params_sim.yaml`；
 > 真车配置与入口已归档至 `archive/reality_frozen/`。
 
 ---
@@ -1714,7 +1714,7 @@ rsync -a --exclude='.git' /tmp/spl/ src/localization/rm_localization/small_point
 
 ### 2.2 "我们实际发什么"的证据（不是推测）
 
-- **源码**：`src/simulation/rm_simulation/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`
+- **源码**：`src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`
   （`p.offset_time = 0` 在 :267；`timebase` 全文件只在 :127 的一句日志字符串里出现 ⇒ **确实没赋值**）。
 - **实录音 bag**（`.tmp_bags/ret4`，sqlite3 + `deserialize_message` 直接读）：
   - `/livox/lidar/pointcloud` = `sensor_msgs/PointCloud2`，`frame_id=livox_frame`，字段只有
@@ -2807,7 +2807,7 @@ lifecycle_manager 的安全网）；② 这个 abort 只发生在**进程收尾*
 
 | 进程 / include | respawn 取值 | 出处（file:line） |
 |---|---|---|
-| Gazebo / 感知 / 桥接等（`start_rm_simulation`、imu 互补滤波、地面分割、p2l、LIO+adapter、`fake_vel_transform`、建图 RViz） | **不设**（= 无 respawn） | `src/simulation/rm_simulation/hzmi_rm_simulation/launch/rm_simulation.launch.py`（全文件无 `respawn`）、`bringup_sim.launch.py:271-300`、`:600-690` |
+| Gazebo / 感知 / 桥接等（`start_rm_simulation`、imu 互补滤波、地面分割、p2l、LIO+adapter、`fake_vel_transform`、建图 RViz） | **不设**（= 无 respawn） | `src/simulation/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py`（全文件无 `respawn`）、`bringup_sim.launch.py:271-300`、`:600-690` |
 | `localization_beluga_launch.py`（include 本体） | 父层**没传** `use_respawn`（`launch_arguments` 里没有该键） | `bringup_sim.launch.py:446-458` |
 | ↳ `map_server` | `respawn=False` | `localization_beluga_launch.py:199`（`respawn=use_respawn`）+ `:168`（本 launch 自带默认 `False`） |
 | ↳ **`amcl_node`（beluga）** | **`respawn=False`** ← 关键 | `localization_beluga_launch.py:212` + `:168` |

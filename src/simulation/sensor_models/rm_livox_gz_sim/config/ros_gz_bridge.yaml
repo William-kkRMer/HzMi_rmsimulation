@@ -24,7 +24,7 @@
 
 # ── /cmd_vel_chassis：ROS 2 → gz（**方向是 ROS_TO_GZ**）──────────────────────────
 # 消费方 = 我们自己的底盘驱动 `librm_gz_planar_move.so`（见
-# src/simulation/rm_simulation/rm_gz_planar_move/src/planar_move_system.cpp）。它与 Classic 的
+# src/simulation/sim_plugins/rm_gz_planar_move/src/planar_move_system.cpp）。它与 Classic 的
 # libgazebo_ros_planar_move.so 同语义：订阅 /cmd_vel_chassis 的 Twist，按 (vx,vy,wz)
 # 积分模型位姿，并发 /odom_ground_truth 真值。
 # 为什么让命令**过桥**而不是在插件里直接订阅 ROS 话题：与"gz 侧的输入都走 gz transport"

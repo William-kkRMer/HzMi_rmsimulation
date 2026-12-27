@@ -302,7 +302,7 @@ Kastar: ok=197 / fail=451            ← 失败率 70%（变差，见下）
 ⇒ z-localization 认为"点云采集结束时刻 = 0"，与 IMU 差 30 s+ ⇒ 每帧都判
 `LiDAR and IMU time difference exceeds the allowed input latency` 并丢弃。
 
-**修复**（我们自己的插件，`src/simulation/rm_simulation/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`）：
+**修复**（我们自己的插件，`src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`）：
 
 ```cpp
 pp_livox.timebase = static_cast<uint64_t>(sim_time.sec) * 1000000000ULL +

@@ -9,7 +9,7 @@
  },
  "links": {
   "l10": {
-   "mesh": "src/simulation/rm_simulation/robot11_description/meshes/l10.STL",
+   "mesh": "src/simulation/robot_models/robot11_description/meshes/l10.STL",
    "mesh_sha256": "701ba5fcc80f2b92f57cb056966c48c8e6ca81dfdb097775031570426b591207",
    "n_boxes": 7,
    "boxes": [
@@ -119,7 +119,7 @@
    "nearest_face_if_single_bbox_m": 0.0993
   },
   "l11": {
-   "mesh": "src/simulation/rm_simulation/robot11_description/meshes/l11.STL",
+   "mesh": "src/simulation/robot_models/robot11_description/meshes/l11.STL",
    "mesh_sha256": "f4de025b574e240cbb53c2df1d30395c1e333c2ceafc1ff7f87024e007145dd9",
    "n_boxes": 22,
    "boxes": [

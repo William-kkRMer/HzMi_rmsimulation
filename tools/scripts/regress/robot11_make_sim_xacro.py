@@ -67,7 +67,7 @@
 用法：
   python3 tools/scripts/regress/robot11_make_sim_xacro.py \
       --upstream src/bringup/rm_nav_bringup/urdf/upstream/robot11.urdf \
-      --assets   src/simulation/rm_simulation/robot11_description/inventory/collision_assets.json \
+      --assets   src/simulation/robot_models/robot11_description/inventory/collision_assets.json \
       --out      src/bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro
   python3 tools/scripts/regress/robot11_make_sim_xacro.py --wheel-mu 0.1     # 更抓地（自转≈85%）
   python3 tools/scripts/regress/robot11_make_sim_xacro.py --no-wheel-friction  # 改前行为（μ=1）
@@ -777,11 +777,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--upstream', default='src/bringup/rm_nav_bringup/urdf/upstream/robot11.urdf')
     ap.add_argument('--assets',
-                    default='src/simulation/rm_simulation/robot11_description/inventory/collision_assets.json')
+                    default='src/simulation/robot_models/robot11_description/inventory/collision_assets.json')
     ap.add_argument('--body-collision', default='carved', choices=['mesh', 'boxes', 'carved'],
                     help='body 的碰撞表示：carved=A 方案（DP box 减雷达视锥，Phase 3 默认）/ '
                          'boxes=4 个 DP box（Phase 2 旧表示）/ mesh=抽稀碰撞网格（C 方案，不能用）')
-    ap.add_argument('--fov-boxes', default='src/simulation/rm_simulation/robot11_description/inventory/livox_fov_boxes.json',
+    ap.add_argument('--fov-boxes', default='src/simulation/robot_models/robot11_description/inventory/livox_fov_boxes.json',
                     help='A 方案的 box 清单（robot11_livox_fov.py --emit-carved 生成）')
     ap.add_argument('--root-link', default='base_link',
                     help='上游根 link 名（body）在生成物里改成什么。**Phase 3 新增**：'
@@ -800,12 +800,12 @@ def main():
                          '值会被写进生成物：`<xacro:arg name="livox_tilt_rpy" default="..."/>`、插件'
                          ' `<tilt_rpy>`、`imu_joint` 的 rpy 与 xyz（= R(rpy)·(0,0,-0.05)）。')
     ap.add_argument('--inventory',
-                    default='src/simulation/rm_simulation/robot11_description/inventory/mesh_inventory.json')
+                    default='src/simulation/robot_models/robot11_description/inventory/mesh_inventory.json')
     ap.add_argument('--turret-boxes',
-                    default='src/simulation/rm_simulation/robot11_description/inventory/turret_boxes.json',
+                    default='src/simulation/robot_models/robot11_description/inventory/turret_boxes.json',
                     help='云台 l10/l11 的细碰撞盒清单（robot11_livox_fov.py --emit-turret-boxes）')
     ap.add_argument('--visual-inventory',
-                    default='src/simulation/rm_simulation/robot11_description/inventory/visual_decimation.json',
+                    default='src/simulation/robot_models/robot11_description/inventory/visual_decimation.json',
                     help='视觉 LOD 的抽稀/验证清单（robot11_decimate_visuals.py 生成）。'
                          '**Phase 5 新增**：`<visual>` 默认走 `meshes/decimated/<link>.stl`，'
                          '清单里的三角形数与误差会被写进生成物的文件头（provenance 是构造性的）。'

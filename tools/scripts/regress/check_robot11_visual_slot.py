@@ -39,7 +39,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
-PKG = os.path.join(REPO, 'src/simulation/rm_simulation/robot11_description')
+PKG = os.path.join(REPO, 'src/simulation/robot_models/robot11_description')
 MESHES = os.path.join(PKG, 'meshes')
 UPSTREAM = os.path.join(REPO, 'src/bringup/rm_nav_bringup/urdf/upstream/robot11.urdf')
 XACRO = os.path.join(REPO, 'src/bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro')

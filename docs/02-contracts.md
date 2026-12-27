@@ -955,7 +955,7 @@ description 以 `[已删除 / 硬报错别名]` 开头），但**不参与任何
 5. **旧参数"显式传回旧默认值"** 不可检测（见 §4.14.2 的边界）。
 6. **`hzmirm` 的云台转动**（`turret_pitch_deg≠0`）：`base` 档的 linefit `gravity_aligned_frame=
    base_link` 仍假设 `base_link` 水平；云台一动这条语义就退化（与 §4.11.6#4 同一局限）。
-7. **本节没有改任何地图/PCD 资产、`src/simulation/rm_simulation/**`、`docs` §10–§32 的正文**（只追加本节
+7. **本节没有改任何地图/PCD 资产、`src/simulation/**`、`docs` §10–§32 的正文**（只追加本节
    与 measurements §33）。
 8. **实测（2026-10-27，第二十四轮）**：`gravity:=tf|base` 各 3 跑的正式 A/B、已知障碍物落点、
    以及 point_lio「初始化图 vs 逐帧图」一致性核验见 `docs/frame_contract_v3_measurements.md` §34；
@@ -1788,7 +1788,7 @@ robot11 `plugin`/`sensor`、hzmirm、`gravity_align_mode:=hybrid`）全部 **新
 | `z_origin_source` | `odom_level_tf.z_origin_source` | **`urdf`** | 静态边的 z 原点：`urdf` = `t_level = h_imu`（**确定性**，逐位可复算）；`measured` = 第一帧点云拟合地面（§29 的临时挡板，**只作诊断/A-B**） |
 
 **为什么当轮不是"把 spawn z 调成落定高度"**（★ 已被 **§4.13.5 取代**）：当轮的前提是"不许改
-`src/simulation/rm_simulation/**`"，且 `get_world_config()` 的 `z` 被 4 个 world × 3 个机器人槽位共用
+`src/simulation/**`"，且 `get_world_config()` 的 `z` 被 4 个 world × 3 个机器人槽位共用
 （落定高度各不相同）、`spawn_entity.py` 的 `-z` 没有可透传的参数 ⇒ 一个常数不可能同时对。
 **第二十二轮**用户批准后改走"新增 `spawn_z` 参数 + 调用方按模型传值"（§4.13.5）；本节的门与
 初始化地图口径**保留**，但角色从"修 z 锚点的主力"降为**兜底**。
@@ -1826,7 +1826,7 @@ robot11 `plugin`/`sensor`、hzmirm、`gravity_align_mode:=hybrid`）全部 **新
 ### 4.13.5 出生高度 = 落定高度（2026-10-21 第二十二轮，**默认路径**）
 
 > ★ 本节**取代** §4.13.2 里"为什么当轮不是把 spawn z 调成落定高度"那一段（前提已变：用户批准
-> "直接改机器人位置让他直接在地面上"；改动面 = `src/simulation/rm_simulation/**` + `bringup_sim.launch.py`，
+> "直接改机器人位置让他直接在地面上"；改动面 = `src/simulation/**` + `bringup_sim.launch.py`，
 > **不碰**地图资产 / `src/localization/rm_localization/**`）。§4.13.2 的**落定门**与**初始化地图口径**保留。
 
 **做法**：`rm_simulation.launch.py` 新增 launch 参数 `spawn_z`（默认 `''` = 回落 world 配置的 z，
@@ -1914,7 +1914,7 @@ xacro 的默认值已经写着 `sensor`，launch 再传一份；云台角同理�
 | 4191 | 守卫作为 **LaunchDescription 的第一个 Action**（先于任何声明/节点） |
 | （删除） | `_LIVOX_MOUNTS` / `_validate_livox_mount()` / `_check_robot11_mount_combination()` / `declare_robot11_mount_cmd` / `declare_turret_yaw_deg_cmd` / `declare_turret_pitch_deg_cmd` / 组合检查的 `OpaqueFunction` / gz include 里的 `'robot11_mount': LaunchConfiguration(...)` |
 
-**`src/simulation/rm_simulation/rm_livox_gz_sim/launch/gz_sim.launch.py`（唯一一处越界改动，用户/父任务批准）**
+**`src/simulation/sensor_models/rm_livox_gz_sim/launch/gz_sim.launch.py`（唯一一处越界改动，用户/父任务批准）**
 
 | 位置 | 改动 |
 |---|---|
@@ -1927,7 +1927,7 @@ xacro 的默认值已经写着 `sensor`，launch 再传一份；云台角同理�
 为什么只动这一处：该文件是 `--show-args` 里 `robot11_mount` 的**唯一残余声明**（bringup 的声明
 删掉后，gz include 的同名声明会在 `get_launch_arguments()` 的递归里露出来，让总数只 −2）。
 删它是一个**声明**的删除，不改变 gz 生成物（见 §38.2 的 xacro md5）。除此之外
-`src/simulation/rm_simulation/**` 一个字节没动。
+`src/simulation/**` 一个字节没动。
 
 ### 4.15.3 t=0 硬报错守卫（no silent ignores）
 

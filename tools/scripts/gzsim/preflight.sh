@@ -84,11 +84,11 @@ rm -rf "$probe_dir"
 
 echo "== 7. 本仓 gz 侧资产（不依赖上面任何一项，纯静态） =="
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
-for f in src/simulation/sensor_models/rm_livox_gz_sim/worlds/rmuc2027_gz.sdf \
-         src/simulation/sensor_models/rm_livox_gz_sim/worlds/rmuc2026_gz.sdf \
-         src/simulation/sensor_models/rm_livox_gz_sim/scripts/make_robot_gz_sdf.py \
-         src/simulation/sensor_models/rm_livox_gz_sim/scripts/make_world_gz_sdf.py \
-         src/simulation/sim_plugins/rm_gz_planar_move/src/planar_move_system.cpp; do
+for f in src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/worlds/rmuc2027_gz.sdf \
+         src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/worlds/rmuc2026_gz.sdf \
+         src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/scripts/make_robot_gz_sdf.py \
+         src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/scripts/make_world_gz_sdf.py \
+         src/simulation/rm_sim/sim_plugins/rm_gz_planar_move/src/planar_move_system.cpp; do
   [ -f "$repo/$f" ] && ok "$f" || bad "缺 $f"
 done
 if ( cd "$repo" && colcon list 2>/dev/null | grep -q '^rm_gz_planar_move' ); then ok "包 rm_gz_planar_move 在索引里"; else warn "colcon 索引里没有 rm_gz_planar_move（source install/setup.bash 后再试）"; fi

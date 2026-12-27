@@ -833,8 +833,8 @@ row_step: 32000
 | `src/bringup/rm_nav_bringup/urdf/sentry_robot_sim.xacro` | 266 | `libgazebo_ros_planar_move.so`（`cmd_vel:=cmd_vel_chassis`、`odom:=odom_ground_truth`）、`libgazebo_ros_imu_sensor.so`（`~/out:=/livox/imu`） |
 | `src/bringup/rm_nav_bringup/urdf/sentry_robot_hzmirm_sim.xacro` | 398 | 同上（"与默认模型逐字同款"） |
 | `src/bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro` | **892** | **内联了一段 `<sensor type="ray" name="livox_frame">`**（`samples 100`×`360`、`<samples>30000</samples>`、`<topic>/livox/lidar</topic>`）+ `planar_move` + `imu_sensor` |
-| `src/simulation/sim_env/hzmi_rm_simulation/urdf/simulation_waking_robot.xacro` | 259 | `planar_move`（`odom:=odom`）、`imu_sensor` |
-| `src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro` | 106 | **`<sensor type="ray">` + `libros2_livox.so` + CSV 路径 + `<samples>30000</samples>`** |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/urdf/simulation_waking_robot.xacro` | 259 | `planar_move`（`odom:=odom`）、`imu_sensor` |
+| `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro` | 106 | **`<sensor type="ray">` + `libros2_livox.so` + CSV 路径 + `<samples>30000</samples>`** |
 
 **本仓用到的 `gazebo_ros` 插件频次**（实测）：
 
@@ -858,8 +858,8 @@ row_step: 32000
 
 | 文件 | 作用 |
 |---|---|
-| `src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_ode_multiray_shape.cpp` + `include/ros2_livox/livox_ode_multiray_shape.h` | **ODE 多射线形状**：`AddRay()` **每条射线** `new` 一个 `ODECollision` + `ODERayShape` ← **2.74 GiB 的根因** |
-| `src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp` + `include/ros2_livox/livox_points_plugin.h` | `gazebo::RayPlugin`：读 SDF、读 CSV、`CreateCollision("multiray")`、`reserve(samplesStep/downSample)`、逐条 `AddRay`、发布点云 |
+| `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_ode_multiray_shape.cpp` + `include/ros2_livox/livox_ode_multiray_shape.h` | **ODE 多射线形状**：`AddRay()` **每条射线** `new` 一个 `ODECollision` + `ODERayShape` ← **2.74 GiB 的根因** |
+| `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp` + `include/ros2_livox/livox_points_plugin.h` | `gazebo::RayPlugin`：读 SDF、读 CSV、`CreateCollision("multiray")`、`reserve(samplesStep/downSample)`、逐条 `AddRay`、发布点云 |
 | `include/ros2_livox/csv_reader.hpp` | 读 `mid360.csv` |
 | `src/csv_main.cpp` | CSV 工具（离线） |
 | `scan_mode/mid360.csv` | **800,001 行 / 17 MB** 的原始图案表 |
@@ -891,7 +891,7 @@ row_step: 32000
 
 ### 6.4 `.world` → SDF
 
-**实测：5 个 `.world` + 18 个 `model.sdf`**（全在 `src/simulation/sim_env/hzmi_rm_simulation/`）：
+**实测：5 个 `.world` + 18 个 `model.sdf`**（全在 `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/`）：
 
 | 世界 | 体积 | 内容 |
 |---|---|---|
@@ -916,7 +916,7 @@ row_step: 32000
 
 ### 6.5 障碍物 C++ 插件（**容易被漏掉的一块**）
 
-**实测 14 个 `obstacle*.cc`**（`src/simulation/sim_env/hzmi_rm_simulation/meshes/obstacles/obstacle_plugin/`），
+**实测 14 个 `obstacle*.cc`**（`src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/obstacles/obstacle_plugin/`），
 外加 12 个 `obstacles/obstacle*/model.sdf`（引用 `libgazebo_ros_p3d.so`）。
 
 它们**直接 include Gazebo Classic 的 C++ API**（一手）：
@@ -940,7 +940,7 @@ namespace gazebo { class Obstacles: public ModelPlugin { ... } }
 | 文件 | 现状要点（实测） |
 |---|---|
 | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py` | **1300+ 行**。槽位 `world:=`（默认 `RMUL2026`）、`robot:=`、`gui:=`（**默认 `True`**）、`gazebo_offline:=`（默认 `False`）、`use_sim_time`、`lio_rviz`、`nav_rviz` + `lio/nav/localization/ground/planner/nav` 等。**`gui:=` 的语义是"起 gzclient"，RViz 由 `nav_rviz`/`lio_rviz` 单独控**（注释里明确：`gui:=False` = 只起 gzserver） |
-| `src/simulation/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | 世界/机器人启动、`_gazebo_model_path_setup`（OpaqueFunction，**必须在 include gzserver/gzclient 之前**跑） |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | 世界/机器人启动、`_gazebo_model_path_setup`（OpaqueFunction，**必须在 include gzserver/gzclient 之前**跑） |
 | `src/bringup/rm_nav_bringup/launch/cartographer_sim.launch.py` | 建图 slot |
 
 上游入口：`/opt/ros/humble/share/gazebo_ros/launch/{gazebo,gzserver,gzclient}.launch.py`
@@ -1324,7 +1324,7 @@ world = mesh_local × 0.001 + (0, 0, +1.6413436)
 `max_range` 取 **200 m**（Classic 的 `mid360.xacro:9` 就是 `laser_max_range=200.0`），
 另做 10/30/70/200 m 敏感性（§9.1.4 末）。
 
-**射线**：直接读 `src/simulation/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv`，
+**射线**：直接读 `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv`，
 方向约定与 Classic 插件**逐字一致**（`livox_points_plugin.cpp:420-423`）：
 
 ```
@@ -1817,8 +1817,8 @@ R3 是"两个都要"的选项，但它把成本换成了 fork + 重采样精度�
 ```bash
 cd <repo>
 D=.tmp_gzsim2
-MESH=src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl
-CSV=src/simulation/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv
+MESH=src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world/meshes/RMUC2026.stl
+CSV=src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv
 
 # ---- 0) 编译（R1 探针需要 ignition-common4-graphics 与 ignition-utils1） ----
 g++ -O2 -std=c++17 -Wall $D/cpu_ray_bvh.cc -o $D/cpu_ray_bvh \
@@ -1868,7 +1868,7 @@ pgrep -a -f "ign gazebo" ; pgrep -a -f Xvfb ; echo "leftovers: (none) 期望为�
 | 计划项 | 状态 | 落在哪 |
 |---|---|---|
 | **P0 可行性** | ✅ 完成（§1–§5 的 spike + §9/§10 的实测） | `livox_sensor_prior_art.md` §10 |
-| **P1 机器人** | ⚠️ **部分**：模型能进 Fortress（从本仓 URDF 运行期派生 SDF，保留 **113 个真碰撞体**、`livox_frame` 的 roll −0.5236、IMU 传感器），但**底盘不动**（Fortress 无 `planar_move` 对应物 ⇒ 世界里的机器人是 `<static>`） | `src/simulation/sensor_models/rm_livox_gz_sim/scripts/make_robot_gz_sdf.py` |
+| **P1 机器人** | ⚠️ **部分**：模型能进 Fortress（从本仓 URDF 运行期派生 SDF，保留 **113 个真碰撞体**、`livox_frame` 的 roll −0.5236、IMU 传感器），但**底盘不动**（Fortress 无 `planar_move` 对应物 ⇒ 世界里的机器人是 `<static>`） | `src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/scripts/make_robot_gz_sdf.py` |
 | **P2 传感器系统** | ✅ 完成：R1（自有 CSV 图案 + 30000 束 CPU 射线）在 Fortress 上跑通，**双发布 = 两个插件实例**（`/livox/lidar` CustomMsg + `/livox/lidar/pointcloud` PC2，逐点相同） | `tools/scripts/gzsim/`（取上游 + 我们的 3 个补丁）+ `rm_livox_gz_sim/` |
 | **P3 桥接** | ✅ 完成，但**比计划小得多**：只有 `/clock` 需要 `ros_gz_bridge`；点云/IMU 是插件**进程内** rclcpp 直发，所以没有 `PointCloudPacked`、也没有 "frame_id 变成 gz scoped name" 那个高风险项 | `rm_livox_gz_sim/config/ros_gz_bridge.yaml` |
 | **P4 A/B 验收** | ⚠️ **部分**：gz 侧全部实测（10.0000 Hz 仿真 / 0.97 RTF / 328–652 MB / 逐点一致 / 自机排除 A/B）；**Classic 侧没有同轮对照**；**LIO 端到端未通过**（`small_point_lio` 在 gz 档持续 `imu loop back`，不发 `odom→base_link`）；`/scan` 链路已打通（418 条有限波束、`frame_id=base_link`） | `fortress_sim_backend.md` §2.8 / §8 / §10 |
@@ -1916,13 +1916,13 @@ pgrep -a -f "ign gazebo" ; pgrep -a -f Xvfb ; echo "leftovers: (none) 期望为�
 
 | 文件 | 说明 |
 |---|---|
-| `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl` | **实际被 Gazebo 加载的那份**（`GAZEBO_MODEL_PATH` 指向 `<share>/hzmi_rm_simulation/meshes`，见 §2.3）。2,295,084 B |
-| `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/model.{config,sdf}` | `model://RMUC2026_world` 的独立入口（与 world 文件里内联的那份等价） |
-| `src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2026_world/RMUC2026_world.world` | 世界文件（结构镜像 `RMUL2026_world.world`） |
-| `src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2026_world/model.{config,sdf}` + `meshes/RMUC2026.stl` | 与上面对称的第二份目录树（镜像 RMUL2026 的既有结构；这份 `meshes/` 目前**不被任何路径引用**，只是照抄结构，占 2.2 MB） |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/meshes/RMUC2026.stl` | **实际被 Gazebo 加载的那份**（`GAZEBO_MODEL_PATH` 指向 `<share>/hzmi_rm_simulation/meshes`，见 §2.3）。2,295,084 B |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world/model.{config,sdf}` | `model://RMUC2026_world` 的独立入口（与 world 文件里内联的那份等价） |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world/RMUC2026_world.world` | 世界文件（结构镜像 `RMUL2026_world.world`） |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world/model.{config,sdf}` + `meshes/RMUC2026.stl` | 与上面对称的第二份目录树（镜像 RMUL2026 的既有结构；这份 `meshes/` 目前**不被任何路径引用**，只是照抄结构，占 2.2 MB） |
 | `src/bringup/rm_nav_bringup/map/RMUC2026.{pgm,yaml}` | 2D 栅格图。⚠ **当前这一份不是本文 §4.1 的合成产物** —— 2026-10-06 起换成实跑建图的 `/map`，2026-10-07 又提升到 `RMUC2026_v3` 那次会话的图（`577x326`、`origin [-25.2,-9.09]`）。**当前默认对 / 换图 / 回滚见 `docs/map_assets.md`**；§4.1 描述的那份合成图现在在 `map/attic/RMUC2026.pgm.synth.bak` |
 | `src/bringup/rm_nav_bringup/PCD/RMUC2026.pcd` | 先验点云。⚠ 同上：当前是实跑建图产物（2026-10-07 提升，**203,352 点**），§4.2 描述的那份合成点云现在在 `PCD/attic/RMUC2026.pcd.synth.bak` |
-| `src/simulation/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | +`WorldType.RMUC2026` 一项（出生点）与对应 GroupAction |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | +`WorldType.RMUC2026` 一项（出生点）与对应 GroupAction |
 | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py` | `amcl_init_x/y` 字典 +`'RMUC2026': 0.0` |
 
 **STL 出处（只读输入，未修改）**：
@@ -2267,11 +2267,11 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py --show-args | grep -A2 "'world'
 **回滚**：本 world 的全部改动都是**新增文件 + 两处 launch 加行**，没有改任何既有资产：
 
 ```bash
-git rm -r src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2026_world \
-           src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world \
+git rm -r src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2026_world \
+           src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2026_world \
            src/bringup/rm_nav_bringup/map/RMUC2026.pgm src/bringup/rm_nav_bringup/map/RMUC2026.yaml \
            src/bringup/rm_nav_bringup/PCD/RMUC2026.pcd docs/worlds.md
-git checkout -- src/simulation/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py \
+git checkout -- src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py \
                 src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py
 colcon build --symlink-install --packages-select hzmi_rm_simulation rm_nav_bringup
 ```
@@ -2312,8 +2312,8 @@ colcon build --symlink-install --packages-select hzmi_rm_simulation rm_nav_bring
 > ```bash
 > # install/ 是逐文件符号链接，新增资产必须重新 build（见 docs/worlds.md §2.3）
 > colcon build --symlink-install --packages-select hzmi_rm_simulation && source install/setup.bash
-> gzserver src/simulation/sim_env/hzmi_rm_simulation/world/RMUL2027_world/RMUL2027_world.world
-> gzserver src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2027_world/RMUC2027_world.world
+> gzserver src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUL2027_world/RMUL2027_world.world
+> gzserver src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/RMUC2027_world.world
 > ```
 
 ---
@@ -2342,21 +2342,21 @@ RMUC2027 低区地面实测 **z = −0.012 ~ +0.013 m**（与从 STL 算出的�
 
 | 文件 | 字节 | 说明 |
 |---|---|---|
-| `src/simulation/sim_env/hzmi_rm_simulation/world/RMUL2027_world/RMUL2027_world.world` | 11,276 | 世界文件（结构镜像 `RMUL2026_world.world`，只改 mesh/位姿/灯/state） |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUL2027_world/RMUL2027_world.world` | 11,276 | 世界文件（结构镜像 `RMUL2026_world.world`，只改 mesh/位姿/灯/state） |
 | `.../world/RMUL2027_world/model.config` + `model.sdf` | 413 / 2,739 | `model://RMUL2027_world` 的独立入口（与 world 内联那份数值一致） |
 | `.../world/RMUL2027_world/meshes/RMUL2027.stl` | 1,726,834 | 200 mm 三角化；**竖直轴是 Y 且 +y 朝下**；mm 单位 |
-| `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUL2027_world/…` | 同上 4 个 | **`model://` 真正解析到的那份**（`GAZEBO_MODEL_PATH=<share>/hzmi_rm_simulation/meshes`，见 `docs/worlds.md` §2.3）；与 `world/` 那份逐字节相同 |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUL2027_world/…` | 同上 4 个 | **`model://` 真正解析到的那份**（`GAZEBO_MODEL_PATH=<share>/hzmi_rm_simulation/meshes`，见 `docs/worlds.md` §2.3）；与 `world/` 那份逐字节相同 |
 | `.../world/RMUC2027_world/RMUC2027_world.world` | 9,656 | 同构 |
 | `.../world/RMUC2027_world/model.config` + `model.sdf` | 625 / 2,791 | 同构 |
 | `.../world/RMUC2027_world/meshes/RMUC2027.stl` | **符号链接** | → `../../../meshes/RMUC2027_world/meshes/RMUC2027.stl`（见下） |
-| `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2027_world/meshes/RMUC2027.stl` | **18,933,384** | **2027-10-29 换新**：组委会 STL（378,666 面、米制）已烘成 mm + 世界系（地面 z=0、塔上段下移 0.959 m），见 §9.8。旧的是 300,000 面/15,000,084 B（STEP 简化产物） |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2027_world/meshes/RMUC2027.stl` | **18,933,384** | **2027-10-29 换新**：组委会 STL（378,666 面、米制）已烘成 mm + 世界系（地面 z=0、塔上段下移 0.959 m），见 §9.8。旧的是 300,000 面/15,000,084 B（STEP 简化产物） |
 | `.../world/RMUC2027_fence/model.config` + `model.sdf` | 467 / 62,390 | 围栏（44 立柱 + 12 横杆，纯 SDF 盒子，无 mesh）；`<include>` 进 world。见 §9 |
-| `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2027_fence/…` | 同上 | `model://RMUC2027_fence` 的解析根 |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2027_fence/…` | 同上 | `model://RMUC2027_fence` 的解析根 |
 | `.../world/RMUL2027_fence/model.config` + `model.sdf` | 465 / 36,126 | 围栏（20 立柱 + 12 横杆）；同上 |
-| `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUL2027_fence/…` | 同上 | 同上 |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUL2027_fence/…` | 同上 | 同上 |
 | `tools/scripts/world/perimeter_fence.py` | ~9 KB | 生成上面两份围栏的**唯一来源**（改参数重跑即可，不要手改生成的 model.sdf） |
 | `.../world/RMUC2027_tower_support/model.config` + `model.sdf` | 518 / 5,810 | 中央塔断口支撑（2 方柱 + 2 横撑，纯 SDF 盒子）；`<include>` 进 RMUC2027 world。见 §9.7 |
-| `src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2027_tower_support/…` | 同上 | `model://RMUC2027_tower_support` 的解析根 |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2027_tower_support/…` | 同上 | `model://RMUC2027_tower_support` 的解析根 |
 
 **为什么有两个目录树**：`world/` 是 `rm_simulation.launch.py` 里 `world_path` 的落点；
 `meshes/` 才是 `model://` 的解析根（`package.xml` 的 `<export><gazebo_ros gazebo_model_path="${prefix}/meshes"/>`）。
@@ -2641,10 +2641,10 @@ RMUC2027 `(−5.70, +2.72)` / `(+5.90, +0.52)` / `(−5.90, +0.52)`（6.8 m）�
 本轮全是新增文件（+ 本文 + `docs/worlds.md` 顶部一行指引），最大的是两份 STL（§1）。回滚：
 
 ```bash
-git rm -r src/simulation/sim_env/hzmi_rm_simulation/world/RMUL2027_world \
-         src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2027_world \
-         src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUL2027_world \
-         src/simulation/sim_env/hzmi_rm_simulation/meshes/RMUC2027_world \
+git rm -r src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUL2027_world \
+         src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world \
+         src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUL2027_world \
+         src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/RMUC2027_world \
          docs/worlds_2027.md
 git checkout -- docs/worlds.md
 ```
@@ -3052,7 +3052,7 @@ VS Code 1.99 MB …；顶层 `user.slice` **181.5 MB**、`system.slice` **9.9 MB
   **rmagine `2.4.3`** / **rmagine_gazebo_plugins `c6dc04e`** / **mid360_gazebo_harmonic `497149a`**，
   幂等，编到独立前缀（默认 `$REPO/.tmp_gzlivox2/gzsim_ws`，`GZSIM_PREFIX` 可覆盖），
   **不 vendor 第三方代码**、不装进 `/opt/ros`、不碰系统库。
-* 新包 `src/simulation/sensor_models/rm_livox_gz_sim/`（launch / worlds / models / scripts / config）。
+* 新包 `src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/`（launch / worlds / models / scripts / config）。
 * `bringup_sim.launch.py` 的 `sim_backend:=classic|gz`（**默认 `classic`**）。
 
 **默认路径零改动的证据**【实测】（`fortress_sim_backend.md` §9，工具 `launch_increment_diff.py` 比较**整棵
@@ -3308,7 +3308,7 @@ DDS 线程发"，**结构上就不同**。⚠️ Classic 那次"停更且不自�
 |---|---|---|---|
 | **L1 外参守卫** | ① **只想静音**：不动代码，日志过滤（`grep -v 外参守卫`）② **彻底**：`git revert fe0dc31`；或手工删 `src/extrinsic_guard.cpp` + `small_point_lio_node.cpp` 的 2 处调用（`:193-194` 快照、`:208-209` 调用）+ `small_point_lio_node.hpp:44-63` 成员 + `CMakeLists.txt:74-78` 的 `APPEND` + 单测 ⑥（`tf2_compose_order_test.cpp:155-201`） | 只丢日志/计数；**发布数值逐位不变**（§O.4(a) 已逐位证明） | 别只删 `.cpp` 不删调用点（链接期 undefined symbol） |
 | **L2 收尾作用域** | ① **单脚本回退**：把该脚本的 `sc_*` 调用换回原来的 `pkill`（每处改动都留了注释）② **彻底**：`git revert a137bf2`（同时删 `tools/scripts/lib/scoped_cleanup.sh` 与 runbook） | 回退即恢复"全机 pkill"⇒ 会误杀同机别人的栈 | **不要**只删 `scoped_cleanup.sh` 却留着 `source`（14 个脚本全部报错） |
-| **L3 gz 后端** | ① **最省事**：**不传 `sim_backend`** ⇒ Classic（默认路径零改动）② **代码**：删 `src/simulation/sensor_models/rm_livox_gz_sim/` + 回退 `bringup_sim.launch.py` 的 3 个 Action（`declare_sim_backend_cmd` `:1223`、classic 的 `condition` `:1586`、gz 的 `IncludeLaunchDescription` `:1591-1606`）③ **构建前缀**：`rm -rf .tmp_gzlivox2/gzsim_ws`（没装进 `/opt/ros`、不碰系统库；换一份用 `GZSIM_PREFIX` 指） | ①②③ 之后回到 **100% 原状** | **不建议** `git revert 057294c`：gz 的代码内容随它入库，整提交 revert 会**连 COD 文档一起撤掉** |
+| **L3 gz 后端** | ① **最省事**：**不传 `sim_backend`** ⇒ Classic（默认路径零改动）② **代码**：删 `src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/` + 回退 `bringup_sim.launch.py` 的 3 个 Action（`declare_sim_backend_cmd` `:1223`、classic 的 `condition` `:1586`、gz 的 `IncludeLaunchDescription` `:1591-1606`）③ **构建前缀**：`rm -rf .tmp_gzlivox2/gzsim_ws`（没装进 `/opt/ros`、不碰系统库；换一份用 `GZSIM_PREFIX` 指） | ①②③ 之后回到 **100% 原状** | **不建议** `git revert 057294c`：gz 的代码内容随它入库，整提交 revert 会**连 COD 文档一起撤掉** |
 | **L4 资产修正** | `git revert da5c2fe`（两份 `world/model.config` 的 `<sdf>` 回到空） | Classic 不受影响；**gz 世界再也起不来**（`Failure to detect an sdf tag`） | 这 2 行是 gz 的**硬前提**，不是可选优化 |
 | **L5 文档** | 删 `docs/round_summary_gz_frames.md` + 撤 `docs/README.md` 里那一行 | 无 | 纯文档 |
 
@@ -4038,7 +4038,7 @@ map ──(重定位：amcl | slam_toolbox-local | icp | gicp | small_gicp | car
 | **现象** | 原始云的**"地面峰"随距离变化**（像斜面）：`r 0.25–0.35 → −0.208`、`0.35–0.50 → −0.219`、`0.5–1.0 → −0.237`、`2–4 → −0.253`（几何真值 **−0.2595**）；近场一团点（28.5% 落在 `r<0.12 m`）不在任何 collision 几何上 |
 | **原因** | 源码级一行：射线起点是 `start = minDist·axis + offset.Pos()`（`minDist` = SDF `<range><min>` = **0.1 m**），而 `range` 是**从射线起点**量的距离 ⇒ 命中点应为 `range·axis + minDist·axis + offset.Pos()`，旧代码写的是 `point = range·axis` —— **既漏 `minDist·axis` 也漏 `offset.Pos()`**，于是每个点都朝传感器方向**内移 0.1 m**（近处仰角大 ⇒ 抬得高） |
 | **过程（判决性测量）** | ① **可核对的代数事实**：`point = range·axis` 与 `InitializeRays()` 的 `start = minDist·axis + offset.Pos()` 用的是**同一个 `axis`**；② 跨模型 A/B（同一编译只差那一行）：默认模型的 `obstacle` **3716 → 3782（+66）**、`voxel_grid` **1129 → 1303（+174）**、`inscribed` 反而**降 580**；robot11 的**地面峰 −0.280 → −0.155 m**（旧值"随距离变"、新值是**尖峰**：`z ∈ [−0.16,−0.15]` 单桶 3283 点 = 1–4 m 环的 **76%**） |
-| **改动** | `src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`：`point = range_from_origin_ ? (range*axis + minDist*axis + sensor_offset.Pos()) : (range*axis)`；回退开关 SDF **`<range_from_origin>false</range_from_origin>`**（**缺省 = 修好的语义**）；启动日志打一行便于确认加载了哪一版 |
+| **改动** | `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`：`point = range_from_origin_ ? (range*axis + minDist*axis + sensor_offset.Pos()) : (range*axis)`；回退开关 SDF **`<range_from_origin>false</range_from_origin>`**（**缺省 = 修好的语义**）；启动日志打一行便于确认加载了哪一版 |
 | **原理** | ① 这**只让坐标回到几何真值**（修复后 `point` 与 `start + range·axis` 逐位相等）；② 敢设成**默认**（而不是只给 robot11）的依据 = **默认模型没有任何一项变坏**；③ **代价必须登记**：它改的是**所有模型**的点云 ⇒ 任何"按旧点云烘出来的东西"都要重核（`traversability_self_mask_robot11.yaml` 的 113 个 AABB 与近场死区都是按旧点云烘的）——实测掩膜命中率**没有塌**（自击团离传感器只有 0.02~0.05 m，0.1 m 内移对它的**相对**位置影响最小）；⚠️ 若将来把 `minDist` 改大（>0.1 m），掩膜**必须重烘** |
 | **效果** | robot11：**车半径圆内 `≥99` 13 → 0、free 601 → 851**（"修完这一行才和 §K.2.3 的圆内 0 个 ≥99 一致"）；`/scan` 有限波束 **864 → 772**（旧的 0.05–0.10 m 自击带里那批"被内移 0.1 m 后落进带内"的假波束消失）；局部 lethal/inscribed/free **338/11730/38277 → 231/8599/43960**（三项都往"更干净"走）；自击团点数 **3294 逐位相同**（⇒ 掩膜不用重烘的量化依据） |
 | **回退** | 在对应模型的 xacro 的 `<plugin>` 里加 `<range_from_origin>false</range_from_origin>`（**逐字节**回旧行为，不需要回滚代码） |

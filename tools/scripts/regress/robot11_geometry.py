@@ -15,7 +15,7 @@
 
 用法：
   python3 tools/scripts/regress/robot11_geometry.py \
-      --urdf .tmp_urdf2/robot11.urdf --meshes src/simulation/robot_models/robot11_description/meshes \
+      --urdf .tmp_urdf2/robot11.urdf --meshes src/simulation/rm_sim/robot_models/robot11_description/meshes \
       --json .tmp_robot11/derived/robot11_geometry.json --md .tmp_robot11/derived/robot11_geometry.md
 """
 
@@ -118,9 +118,9 @@ def hull_metrics(P, cell=0.003):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--urdf', default='.tmp_urdf2/robot11.urdf')
-    ap.add_argument('--meshes', default='src/simulation/robot_models/robot11_description/meshes')
-    ap.add_argument('--json', default='src/simulation/robot_models/robot11_description/inventory/geometry.json')
-    ap.add_argument('--md', default='src/simulation/robot_models/robot11_description/inventory/geometry.md')
+    ap.add_argument('--meshes', default='src/simulation/rm_sim/robot_models/robot11_description/meshes')
+    ap.add_argument('--json', default='src/simulation/rm_sim/robot_models/robot11_description/inventory/geometry.json')
+    ap.add_argument('--md', default='src/simulation/rm_sim/robot_models/robot11_description/inventory/geometry.md')
     a = ap.parse_args()
 
     root = ET.parse(a.urdf).getroot()

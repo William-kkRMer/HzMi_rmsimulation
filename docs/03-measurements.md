@@ -1391,8 +1391,8 @@ vs 几何 0.259527 ⇒ 0.03 mm）。这部分**不在 launch 里**，由节点�
 > **日期口径**：本节所有跑的 `meta.txt` 的 `date` 都是 **2026-10-19T22:32–22:47**（本机时钟）；
 > 「2026-10-21」在本文件里是 §10/§11 的任务标签（§12 已指出同一问题）—— 本节一律以 `meta.txt` 为准。
 >
-> 两个**互相独立**的提交：**① 插件修复**（`src/simulation/sensor_models/livox_laser_simulation_RO2/src/
-> livox_points_plugin.cpp:363-366`）、**② 世界校准**（`src/simulation/sim_env/hzmi_rm_simulation/world/
+> 两个**互相独立**的提交：**① 插件修复**（`src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/
+> livox_points_plugin.cpp:363-366`）、**② 世界校准**（`src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/
 > RMUL2026_world/RMUL2026_world.world:62,104`）；本节随文档单独提交。**`model.sdf` 没有动**（它不是
 > 生效资产，见 `docs/worlds.md` §2.1）。
 >
@@ -3618,7 +3618,7 @@ URDF→SDF 合并），不搬几何 ⇒ 从根上不可能搬错（§M 的 robot
 ## §21 第十二轮（**本机 date=2026-10-20T02:44–03:06**）：**缺陷③ 判决** —— Livox 插件 `cloud_frame=parent` 把点算在**父 link（= base_link）系**、`header.frame_id` 却写 `livox_frame`
 
 > **本节只新增**（append-only）：§10–§20 一个字没改；写作时 §19/§20 已占 ⇒ 本节取 **§21**。
-> 只动**一个源码文件**（`src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`）
+> 只动**一个源码文件**（`src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp`）
 > + 本节：**不碰** `small_point_lio/**`、`lio_tf_adapter/**`、地图资产、任何 YAML/launch/URDF。
 > **提交**：插件修复 = `7a544bf`（本节文档独自一个提交；两者都不含别人的在途改动）。
 > 隔离与收尾口径与 §13/§17/§19 逐字相同：每跑私有 `GAZEBO_MASTER_URI` / `HOME` / `ROS_DOMAIN_ID`、
@@ -6223,7 +6223,7 @@ LIO 初始化时车还在出生高度（spawn z=0.2）上，世界原点被锚�
 ### 30.2 修法：**落定门 + 初始化地图口径**（都可单独回滚）
 
 > **为什么不是任务书首选的"把 spawn z 调成落定高度"**：
-> `spawn z` 硬编码在 `src/simulation/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py::get_world_config()`
+> `spawn z` 硬编码在 `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py::get_world_config()`
 > （`WorldType.RMUL2026: z=0.2`）——① 本轮任务**明令禁止改 `src/simulation/**`**；
 > ② 那张表被 **4 个 world × 3 个 robot 槽位**共用，而三个模型的落定高度各不相同
 > （robot11 0.1025 / hzmirm 0.08 / 默认模型 0.06）⇒ 一个常数不可能同时对；
@@ -6506,7 +6506,7 @@ in-band 100%；唯一的系统性变化是**扫描面整体上移 13 cm**（= �
 | 同上 | 第 285–321 行 | 新增 `_robot11_tilt_rpy_from_xacro()`：从**生成物** xacro 的 arg 默认值读回倾角（只服务旧表回退/交叉校验） |
 | 同上 | 第 451–455 行 | `_robot_xacro_args()` **删除** `('livox_tilt_rpy', ...)`；robot11 只传 `livox_mount` / `visual_decimated` |
 | 同上 | 第 335 行 | `_lio_adapter_robot11()` 的旧表倾角改从 `_robot11_tilt_rpy_from_xacro()` 读，不再有第二份常数 |
-| `src/simulation/sensor_models/rm_livox_gz_sim/launch/gz_sim.launch.py` | 第 218–232 行 | 单独跑（`robot_description` 为空）时**不再**传 `livox_tilt_rpy:=...` 字面值，只传 `livox_mount`，让生成物的默认值生效（否则这里是第二个所有者） |
+| `src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/launch/gz_sim.launch.py` | 第 218–232 行 | 单独跑（`robot_description` 为空）时**不再**传 `livox_tilt_rpy:=...` 字面值，只传 `livox_mount`，让生成物的默认值生效（否则这里是第二个所有者） |
 | `src/bringup/rm_nav_bringup/urdf/sentry_robot_robot11_sim.xacro` | 第 12 行 | **生成物逐字节未变**（重新生成后 md5 仍是 `c5e12d36be2c6dac2d7968c3cecb930f` / 56140 B）—— 值本来就已经烘在里面，本轮只是把**来源**从硬编码改成上游 URDF |
 
 **生成器自证**（每次写文件前，不通过就不写）：`[weld] 11 link -> 1 刚体 … AABB 逐条相等=True、最低点在轮上=True`、
@@ -6660,7 +6660,7 @@ ros2 launch rm_nav_bringup bringup_sim.launch.py \
 
 | 文件 | 位置 | 改动 |
 |---|---|---|
-| `src/simulation/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | **178** | 新增 `_SpawnZ(Substitution)`：`spawn_z` 非空就用它、空 ⇒ 回落到 world 配置的 z；非浮点 ⇒ t=0 硬报错 |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | **178** | 新增 `_SpawnZ(Substitution)`：`spawn_z` 非空就用它、空 ⇒ 回落到 world 配置的 z；非浮点 ⇒ t=0 硬报错 |
 | 同上 | **280** | 新增 `DeclareLaunchArgument('spawn_z', default_value='')`（**唯一新增的用户可见参数**） |
 | 同上 | **396** | `spawn_entity.py` 的 `-z` 从 `world_config['z']` 改成 `_SpawnZ(world_config['z'])` |
 | 同上 | **425** | `ld.add_action(declare_spawn_z_cmd)` |
@@ -8201,7 +8201,7 @@ GAZEBO_MASTER_URI、一栈一跑、收尾 `scoped_cleanup.sh`。冻结：`git_he
 | 同上 | 4229 附近 | `OpaqueFunction(function=_check_robot11_mount_combination)` |
 | 同上 | 3021–3024 | gz include 的 `'robot11_mount': LaunchConfiguration('robot11_mount')` |
 | 同上 | 3133–3142 | 两份互斥 p2l 节点 → **一份**（`laserscan_params_sensor_frame.yaml`，无条件） |
-| `src/simulation/sensor_models/rm_livox_gz_sim/launch/gz_sim.launch.py` | 24 / 127–141 / 158–161 / 209–229 / 353–358 | 同名 `DeclareLaunchArgument`、`_materialize()` 的读点、`mount not in ('sensor','urdf')` 校验、单独跑时 `xacro … livox_mount:=$mount` |
+| `src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/launch/gz_sim.launch.py` | 24 / 127–141 / 158–161 / 209–229 / 353–358 | 同名 `DeclareLaunchArgument`、`_materialize()` 的读点、`mount not in ('sensor','urdf')` 校验、单独跑时 `xacro … livox_mount:=$mount` |
 
 **新增**（唯一的新代码）：`_REMOVED_LAUNCH_ARGS` + `_check_removed_launch_args()`（`bringup_sim.launch.py`
 868–916），并作为 `ld` 的**第一个 Action**（4191）。它把"删了声明"补成**硬报错**（§38.5）。
@@ -9002,7 +9002,7 @@ res = 0.2/0.3/0.5；判据与真值同 §39。8 帧（帧 00–07）。
 
 | 文件 | 改动 |
 |---|---|
-| `src/simulation/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | `WorldType` 加 `RMUC2027` / `RMUL2027`；`world_configs` 加两条（`x/y/z/yaw/world_path`，z 沿用 2026 的 0.2）；**`create_gazebo_launch_group()` 各加一次 + `ld.add_action`**（见 §41.1.2） |
+| `src/simulation/rm_sim/sim_env/hzmi_rm_simulation/launch/rm_simulation.launch.py` | `WorldType` 加 `RMUC2027` / `RMUL2027`；`world_configs` 加两条（`x/y/z/yaw/world_path`，z 沿用 2026 的 0.2）；**`create_gazebo_launch_group()` 各加一次 + `ld.add_action`**（见 §41.1.2） |
 | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py` | `_HZMI_SPAWN_AT_SETTLED_WORLDS` += 两个；新增 `_HZMI_SPAWN_GROUND_Z = {'RMUC2027': 0.030, 'RMUL2027': 0.010}`，`_SpawnZForRobot` 返回 `ground + base_link_height + 1 mm`；`amcl_init_x/y` 两张表 += `0.0` |
 | `src/bringup/rm_nav_bringup/scripts/map_asset_guard.py` | `WORLD_SPAWN` += 两条（x/y/z/yaw 与 launch 同值）；`spawn-table --check` ✅ **6 个 world 一致** |
 | `third_party/eval/capture_2027.sh`（gitignored） | 2027 专用采集脚本（mapping/nav 两档 + 闭环开车 + save PCD/2D） |
@@ -10671,7 +10671,7 @@ diff .tmp_47/show_args_before.txt .tmp_47/show_args_after.txt   # 空
 
 ```
 ① 仿真插件用**仿真钟**给点云盖戳：stamp = node_->get_clock()->now()   ← rclcpp::Time，整数纳秒，精确
-   src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp:185,189,195
+   src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp:185,189,195
 ② /scan 这条链**不经过 LIO**，逐字段抄 header：
    插件 /livox/lidar/pointcloud →(linefit)→ /segmentation/obstacle →(pointcloud_to_laserscan)→ /scan
    ground_segmentation_node.cc:135-136（header = msg->header）
@@ -10774,7 +10774,7 @@ N=3223  截断版 < 真值: 1289 (39.99%)   四舍五入版 < 真值: 0 (0.00%)
 > 覆盖范围（逐个包读完）：`src/localization/rm_localization/{FAST_LIO, point_lio, small_point_lio, icp_registration,
 > gicp_registration, lio_tf_adapter, slam_toolbox}`、`src/perception/rm_perception/{linefit_ground_segementation_ros2,
 > patchwork_ground_segmentation, pointcloud_to_laserscan, imu_complementary_filter}`、
-> `src/simulation/{sim_env/hzmi_rm_simulation, sensor_models/livox_laser_simulation_RO2}`、`src/driver/rm_driver/livox_ros_driver2`、
+> `src/simulation/rm_sim/{sim_env/hzmi_rm_simulation, sensor_models/livox_laser_simulation_RO2}`、`src/driver/rm_driver/livox_ros_driver2`、
 > `src/nav/rm_navigation/**`、`src/bringup/rm_nav_bringup/**`，另附 `src/localization/rm_localization/cartographer_ros` 的
 > 时间转换（顺手核过）。`third_party/**` 与 apt 安装的 nav2/slam_toolbox 源码只在"被本仓调用到的行为"上引用。
 
@@ -10833,17 +10833,17 @@ N=3223  截断版 < 真值: 1289 (39.99%)   四舍五入版 < 真值: 0 (0.00%)
 
 | # | file:line | 代码 | 类别 | 判定 | 说明 |
 |---|---|---|---|---|---|
-| **C1** | `src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp:83-96` | 两个 publisher 都是 `rclcpp::SensorDataQoS()` | QoS | **安全（历史修复）** | 源码注释完整记录了"RELIABLE 写者阻塞 sensor 回调 ⇒ 整链停更 180 s"的故障与判据 |
+| **C1** | `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp:83-96` | 两个 publisher 都是 `rclcpp::SensorDataQoS()` | QoS | **安全（历史修复）** | 源码注释完整记录了"RELIABLE 写者阻塞 sensor 回调 ⇒ 整链停更 180 s"的故障与判据 |
 | **C2** | `src/localization/rm_localization/FAST_LIO/src/laserMapping.cpp:934,939-940` | IMU 订阅 `imu_topic, 10, imu_cbk`（默认 **RELIABLE** /10）；`/Odometry`、`/cloud_registered` 等 `create_publisher(..., 20)`（RELIABLE /20） | QoS | **可疑（潜在反压）** | `/Odometry` 的可靠读者（nav2 OdomSubscriber）一旦跟不上，`publish()` 会阻塞在 LIO 主循环里；**本轮未观察到**（nav 跑通），登记为可疑项。⚠️ 别把 LIO 改成 BEST_EFFORT——那会与 nav2 的 RELIABLE 读者**不兼容**（直接一条都收不到） |
 | **C3** | `src/localization/rm_localization/point_lio/src/laserMapping.cpp:348-357` | 点云 `SensorDataQoS()`；IMU `SensorDataQoS()` | QoS | **安全** | 与插件/`/livox/imu`（RELIABLE 写）兼容 |
 | **C4** | `src/localization/rm_localization/small_point_lio/src/small_point_lio_node.cpp:63-64,240-244` | `/Odometry` 深度 **1000**（RELIABLE）；云/IMU 订阅 `SensorDataQoS()` | QoS | **可疑（同 C2）** | 同 C2 的背压机理 |
 | **C5** | `src/localization/rm_localization/lio_tf_adapter/src/lio_tf_adapter_node.cpp:42-44,55` | `/odom` 订阅 `SensorDataQoS()`；`tf_msg.header.stamp = msg->header.stamp;`（逐字段抄） | QoS + 抄戳 | **安全** | 它**不加不减**地转发戳——这正是"上游修好，下游自动好；上游不修，下游照样丢"的原因 |
 | **C6** | `src/bringup/rm_nav_bringup/launch/bringup_sim.launch.py:423-433` | `imu_complementary_filter` 节点**没有** `use_sim_time`（参数文件 `config/imu_filter_params.yaml` 也没写） | 时间基 | **可疑（与已修的两处同类：linefit / p2l 曾漏 `use_sim_time`）** | 实测后果**目前为零**：该节点不读自己的钟、`publish_tf` 默认 `false`（`complementary_filter_ros.cpp:105`）、输出戳逐字段抄输入（:233）。**但**一旦有人打开 `publish_tf` 或加 `now()` 逻辑，就会变成"墙钟节点用仿真戳发 TF" | 
 | **C7** | `src/perception/rm_perception/pointcloud_to_laserscan/src/pointcloud_to_laserscan_node.cpp:108-142` | 保留订阅（去掉上游的"无订阅者就退订"逻辑） | 其它 | **安全（本仓加固）** | 消除"退订后不恢复 ⇒ `/scan` 永久停更" |
-| **C8** | `src/simulation/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp:267` | `p.offset_time = 0;`（帧内无运动，逐点==header 戳） | 构造 | **安全（且是 1 ns 判定的前提）** | 若将来做帧内运动补偿，`lidar_end_time` 会变成 "插件戳 + 真实帧长"，`/scan` 与 TF 的错位将从 1 ns 变成**几十毫秒**（那是另一类问题，需要重新定义契约） |
+| **C8** | `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/src/livox_points_plugin.cpp:267` | `p.offset_time = 0;`（帧内无运动，逐点==header 戳） | 构造 | **安全（且是 1 ns 判定的前提）** | 若将来做帧内运动补偿，`lidar_end_time` 会变成 "插件戳 + 真实帧长"，`/scan` 与 TF 的错位将从 1 ns 变成**几十毫秒**（那是另一类问题，需要重新定义契约） |
 | **C9** | `src/nav/rm_navigation/costmap_converter/costmap_converter/src/costmap_converter_node.cpp:151,198` | `line_list.header.stamp = now();` | 其它 | **安全** | 可视化 `PolygonStamped`，不参与 TF 查找 |
 | **C10** | `src/perception/rm_perception/imu_complementary_filter/src/complementary_filter_ros.cpp:156-173,199` | `dt = (time - time_prev_).nanoseconds() * 1e-9;` | 构造 | **安全** | 整数纳秒相减后转 double，无截断；戳来源是消息本身 |
-| **C11** | `src/simulation/sensor_models/livox_laser_simulation_RO2/include/ros2_livox/livox_points_plugin.h` + `gazebo_ros/node.hpp:179` | 插件用 `node_->get_clock()->now()`；`gazebo_ros::Node` **强制** `use_sim_time=true` | 时间基 | **安全**【事实】 | 插件戳 = 仿真钟整数纳秒（这也是为什么真值是"精确的整数纳秒"） |
+| **C11** | `src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/include/ros2_livox/livox_points_plugin.h` + `gazebo_ros/node.hpp:179` | 插件用 `node_->get_clock()->now()`；`gazebo_ros::Node` **强制** `use_sim_time=true` | 时间基 | **安全**【事实】 | 插件戳 = 仿真钟整数纳秒（这也是为什么真值是"精确的整数纳秒"） |
 
 ---
 

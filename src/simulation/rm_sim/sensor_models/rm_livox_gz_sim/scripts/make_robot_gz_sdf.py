@@ -24,7 +24,7 @@
 #  4. 加回我们的东西：两个 mid360 插件实例（CustomMsg + PointCloud2）、一个 gz `<sensor
 #     type="imu">`（<topic> 显式给，插件订阅它转成 ROS 的 /livox/imu）、以及**底盘驱动**
 #     `librm_gz_planar_move.so`（Classic 的 planar_move 在 Fortress 上的对应实现，
-#     见 src/simulation/sim_plugins/rm_gz_planar_move/src/planar_move_system.cpp）。
+#     见 src/simulation/rm_sim/sim_plugins/rm_gz_planar_move/src/planar_move_system.cpp）。
 #
 # 用法：
 #   make_robot_gz_sdf.py --urdf <in.urdf> --out-dir <dir> [--model-name robot11]

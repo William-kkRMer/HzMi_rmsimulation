@@ -34,7 +34,7 @@ cd ~/HzMi_rmsimulation && source install/setup.bash
 
 # 2D 建图用 15000 射线（RTF≈0.69；2D 不需要堆点）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="15000"/' \
-  src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 
 ros2 launch rm_nav_bringup bringup_sim.launch.py \
   world:=RMUC2027 map_name:=RMUC2027_v5 mode:=mapping \
@@ -64,7 +64,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 
 # 3D 用 30000 射线（点多；RTF≈0.49，慢但可接受）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="30000"/' \
-  src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 export LIVOX_INTRA_FRAME_TIME=1        # ★ 逐点时间（必须在**起仿真前** export，否则点云不带 offset_time）
 
 # ---- 终端 1：仿真 + 2D 后端（只为栈完整/TF；本段不保存 2D）----
@@ -137,7 +137,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 # ##############################################################################
 # 导航回 15000 射线（RTF 0.69）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="15000"/' \
-  src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 
 # ---- D1. 2D 定位（最稳，先跑这档）----
 #   gravity:=tf 与 A/B 段一致（odom_level 的 z 原点=地面）。

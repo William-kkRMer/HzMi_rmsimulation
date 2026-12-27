@@ -1,6 +1,6 @@
 # robot11 几何量测（自动生成）
 
-来源：`.tmp_urdf2/robot11.urdf`（关节表）+ `src/simulation/robot_models/robot11_description/meshes`（mesh 顶点，自带 binary STL 解析）
+来源：`.tmp_urdf2/robot11.urdf`（关节表）+ `src/simulation/rm_sim/robot_models/robot11_description/meshes`（mesh 顶点，自带 binary STL 解析）
 
 零位（所有关节角 = 0）正运动学；所有数值单位 m。
 

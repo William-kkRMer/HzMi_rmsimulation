@@ -1914,7 +1914,7 @@ xacro 的默认值已经写着 `sensor`，launch 再传一份；云台角同理�
 | 4191 | 守卫作为 **LaunchDescription 的第一个 Action**（先于任何声明/节点） |
 | （删除） | `_LIVOX_MOUNTS` / `_validate_livox_mount()` / `_check_robot11_mount_combination()` / `declare_robot11_mount_cmd` / `declare_turret_yaw_deg_cmd` / `declare_turret_pitch_deg_cmd` / 组合检查的 `OpaqueFunction` / gz include 里的 `'robot11_mount': LaunchConfiguration(...)` |
 
-**`src/simulation/sensor_models/rm_livox_gz_sim/launch/gz_sim.launch.py`（唯一一处越界改动，用户/父任务批准）**
+**`src/simulation/rm_sim/sensor_models/rm_livox_gz_sim/launch/gz_sim.launch.py`（唯一一处越界改动，用户/父任务批准）**
 
 | 位置 | 改动 |
 |---|---|

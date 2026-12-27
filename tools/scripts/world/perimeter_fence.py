@@ -21,8 +21,8 @@
     · `<static>true</static>`、单一 link、每个盒子一个 collision + 一个 visual、`mu=1`。
 
 产出（两棵树，与 `_world` 目录同构）
-    src/simulation/sim_env/hzmi_rm_simulation/meshes/<NAME>/model.config + model.sdf   ← model:// 解析根
-    src/simulation/sim_env/hzmi_rm_simulation/world/<NAME>/model.config  + model.sdf   ← 结构镜像
+    src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes/<NAME>/model.config + model.sdf   ← model:// 解析根
+    src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/<NAME>/model.config  + model.sdf   ← 结构镜像
 
 用法
     perimeter_fence.py --name RMUC2027_fence --xmin -14 --xmax 14 --ymin -5.85 --ymax 9.15
@@ -167,8 +167,8 @@ def main():
                         spacings='%.3f m（%d 段）/ %.3f m（%d 段）' % (sp_x, n_x, sp_y, n_y)) + body + FOOTER
 
     root = pathlib.Path(a.out_root)
-    outs = [root / 'src/simulation/sim_env/hzmi_rm_simulation/meshes' / a.name,
-            root / 'src/simulation/sim_env/hzmi_rm_simulation/world' / a.name]
+    outs = [root / 'src/simulation/rm_sim/sim_env/hzmi_rm_simulation/meshes' / a.name,
+            root / 'src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world' / a.name]
     for d in outs:
         d.mkdir(parents=True, exist_ok=True)
         (d / 'model.sdf').write_text(txt, encoding='utf-8')

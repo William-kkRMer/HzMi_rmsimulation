@@ -1937,7 +1937,7 @@ cd ~/HzMi_rmsimulation && source install/setup.bash
 
 # 2D 建图用 15000 射线（RTF≈0.69；2D 不需要堆点）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="15000"/' \
-  src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 
 ros2 launch rm_nav_bringup bringup_sim.launch.py \
   world:=RMUC2027 map_name:=RMUC2027_v5 mode:=mapping \
@@ -1967,7 +1967,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 
 # 3D 用 30000 射线（点多；RTF≈0.49，慢但可接受）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="30000"/' \
-  src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 export LIVOX_INTRA_FRAME_TIME=1        # ★ 逐点时间（必须在**起仿真前** export，否则点云不带 offset_time）
 
 # ---- 终端 1：仿真 + 2D 后端（只为栈完整/TF；本段不保存 2D）----
@@ -2040,7 +2040,7 @@ python3 tools/scripts/mapping/compare_2d_maps.py \
 # ##############################################################################
 # 导航回 15000 射线（RTF 0.69）
 sed -i 's/name="samples" value="[0-9]*"/name="samples" value="15000"/' \
-  src/simulation/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
+  src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/urdf/mid360.xacro
 
 # ---- D1. 2D 定位（最稳，先跑这档）----
 #   gravity:=tf 与 A/B 段一致（odom_level 的 z 原点=地面）。
@@ -2189,7 +2189,7 @@ STL→OBJ 再采样是常见流程；**但它不会替你解决采样问题**。
 
 ```bash
 python3 tools/scripts/diag/mesh_to_pcd.py \
-  src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
+  src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
   -o PCD/RMUC2027_cad.pcd --points 1500000 --voxel 0.05
 ```
 
@@ -2223,7 +2223,7 @@ python3 tools/scripts/diag/pcd_quality.py .tmp_cache/RMUC2027_cad.pcd
 
 ```bash
 python3 tools/scripts/diag/mesh_to_pcd.py \
-  src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
+  src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
   -o src/bringup/rm_nav_bringup/PCD/RMUC2027_cad.pcd \
   --points 4000000 --voxel 0.03 --zmin -0.30 --zmax 2.80
 # → 378666 三角形 → 4.0M 采样 → 0.03 m 体素 → **1 356 637 点 / 15.5 MB**
@@ -2488,7 +2488,7 @@ ros2 launch rm_nav_bringup bringup_mode.launch.py preset:=std     # 原版 nav2�
 
 ```bash
 # ① STL/网格 → 点云（双面 CAD 必须 --drop-downward，否则地面/平台被判成障碍）
-python3 tools/scripts/diag/mesh_to_pcd.py src/simulation/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
+python3 tools/scripts/diag/mesh_to_pcd.py src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world/RMUC2027_world/meshes/RMUC2027.stl \
     -o .tmp_diag/gridmap/cad.pcd --points 8000000 --voxel 0.02 --drop-downward
 
 # ② 点云 → 栅格（默认判据 = clearance 车高带；坡/低矮空间可走）

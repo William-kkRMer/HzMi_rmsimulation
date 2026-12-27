@@ -51,7 +51,7 @@ import sys
 import numpy as np
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..'))
-PKG = os.path.join(REPO, 'src/simulation/robot_models/robot11_description')
+PKG = os.path.join(REPO, 'src/simulation/rm_sim/robot_models/robot11_description')
 
 #: 雷达原点（body 系）——上游 `body_to_livox` 的 xyz（逐字，见 urdf/upstream/robot11.urdf）
 LIVOX_XYZ = (0.000561701465058485, 0.130915824456595, 0.15702816968305)
@@ -484,7 +484,7 @@ def main():
     ap.add_argument('--assets', default=os.path.join(PKG, 'inventory/collision_assets.json'))
     ap.add_argument('--fov-boxes', default=os.path.join(PKG, 'inventory/livox_fov_boxes.json'))
     ap.add_argument('--pattern', default=os.path.join(
-        REPO, 'src/simulation/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv'))
+        REPO, 'src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv'))
     ap.add_argument('--pattern-rows', type=int, default=30000,
                     help='用 CSV 的前 N 行当"一帧射线"（插件 samples=30000 ⇒ 与 Gazebo 一帧同源）')
     ap.add_argument('--tilt-axis', default='roll', choices=['roll', 'pitch'])

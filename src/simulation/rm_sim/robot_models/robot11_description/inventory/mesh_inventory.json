@@ -7,7 +7,7 @@
   "meshes": [
     {
       "name": "base_link",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/base_link.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/base_link.STL",
       "bytes": 103911384,
       "sha256": "3a76fd4269064f62b196ab3ddfe967b0ed20a1d9998d21d3cf2c17a0a3fda5a1",
       "format": "binary",
@@ -100,7 +100,7 @@
     },
     {
       "name": "l10",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l10.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l10.STL",
       "bytes": 1882484,
       "sha256": "701ba5fcc80f2b92f57cb056966c48c8e6ca81dfdb097775031570426b591207",
       "format": "binary",
@@ -189,7 +189,7 @@
     },
     {
       "name": "l11",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l11.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l11.STL",
       "bytes": 8822984,
       "sha256": "f4de025b574e240cbb53c2df1d30395c1e333c2ceafc1ff7f87024e007145dd9",
       "format": "binary",
@@ -278,7 +278,7 @@
     },
     {
       "name": "l12",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l12.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l12.STL",
       "bytes": 3437084,
       "sha256": "13cf2b869428a8db02ca77f7f05c4424f9512ded5cb65b83467c44300d84fd83",
       "format": "binary",
@@ -367,7 +367,7 @@
     },
     {
       "name": "l2",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l2.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l2.STL",
       "bytes": 4477884,
       "sha256": "a3f5a04054e2d4788cb547c39d3016a585055b53d1bbb2581494adb2695a94cf",
       "format": "binary",
@@ -456,7 +456,7 @@
     },
     {
       "name": "l3",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l3.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l3.STL",
       "bytes": 4440084,
       "sha256": "04d4b1864166a6d1f03d47c0dde4fb153bea88d05b7c5ea71beb9376266bf6c1",
       "format": "binary",
@@ -545,7 +545,7 @@
     },
     {
       "name": "l4",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l4.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l4.STL",
       "bytes": 4561784,
       "sha256": "e021577401b047d6b034c4588fe59b49fec15811f5977a4b819631ea8327d1a5",
       "format": "binary",
@@ -634,7 +634,7 @@
     },
     {
       "name": "l5",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l5.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l5.STL",
       "bytes": 4512584,
       "sha256": "1d903bdd0f2125f61dc2e1a6dc102fb4164955be14d110240283e8bc7f516ca5",
       "format": "binary",
@@ -723,7 +723,7 @@
     },
     {
       "name": "l6",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l6.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l6.STL",
       "bytes": 1221884,
       "sha256": "c5ccab5c8e6a12fdb2e710942d01eb0130b657cae6275071dcf6f70524019190",
       "format": "binary",
@@ -812,7 +812,7 @@
     },
     {
       "name": "l7",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l7.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l7.STL",
       "bytes": 1266284,
       "sha256": "39ffdecc71735a91af8d50ac4b71deda9f7df8709cde648cef78da3a0fdf8a26",
       "format": "binary",
@@ -901,7 +901,7 @@
     },
     {
       "name": "l8",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l8.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l8.STL",
       "bytes": 1266284,
       "sha256": "b6dbcd1e17621bfdbe94e51a097bfbebd79e0b581b4a7ca9ba3ff4688152668e",
       "format": "binary",
@@ -990,7 +990,7 @@
     },
     {
       "name": "l9",
-      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/robot_models/robot11_description/meshes/l9.STL",
+      "file": "/home/weicheng/HzMi_rmsimulation/src/simulation/rm_sim/robot_models/robot11_description/meshes/l9.STL",
       "bytes": 1266284,
       "sha256": "9258bd59e7109528d71f7d995b171b191af498d6c485f5091ef93c4c60e786e1",
       "format": "binary",

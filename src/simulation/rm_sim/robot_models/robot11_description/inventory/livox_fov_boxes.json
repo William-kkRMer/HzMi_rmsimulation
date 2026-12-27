@@ -3,10 +3,10 @@
  "generated_at": "2026-10-07T15:34:05",
  "note": "A 方案（Phase 3）：`body` 的碰撞 = DP box 减去\"雷达视锥\"后重新分解成 box。这是**仿真侧适配**（上游 CAD 把雷达的支架/凹槽画成了把雷达包住的实体），偏离量 = 锥内 cone_r 以内无碰撞 —— 逐条见 docs/robot_models.md §11。",
  "inputs": {
-  "mesh": "src/simulation/robot_models/robot11_description/meshes/generated/base_link_collision.stl",
+  "mesh": "src/simulation/rm_sim/robot_models/robot11_description/meshes/generated/base_link_collision.stl",
   "mesh_sha256": "877cc8e87426654c5b8cd16baf02bab3e574ae6ac84f88a26feb6e8bf41a32b2",
-  "dp_boxes": "src/simulation/robot_models/robot11_description/inventory/collision_assets.json",
-  "pattern": "src/simulation/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv",
+  "dp_boxes": "src/simulation/rm_sim/robot_models/robot11_description/inventory/collision_assets.json",
+  "pattern": "src/simulation/rm_sim/sensor_models/livox_laser_simulation_RO2/scan_mode/mid360.csv",
   "pattern_rows": 30000
  },
  "params": {

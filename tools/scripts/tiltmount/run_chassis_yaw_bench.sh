@@ -58,7 +58,7 @@ done
 source /opt/ros/humble/setup.bash
 source "$REPO/install/setup.bash" 2>/dev/null
 
-WP="$REPO/src/simulation/sim_env/hzmi_rm_simulation/world"
+WP="$REPO/src/simulation/rm_sim/sim_env/hzmi_rm_simulation/world"
 export GAZEBO_MODEL_PATH="$WP:$REPO/install/robot11/share:$REPO/install/hzmi_rm_simulation/share${GAZEBO_MODEL_PATH:+:$GAZEBO_MODEL_PATH}"
 export GAZEBO_PLUGIN_PATH="/opt/ros/humble/lib${GAZEBO_PLUGIN_PATH:+:$GAZEBO_PLUGIN_PATH}"
 

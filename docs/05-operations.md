@@ -2450,18 +2450,18 @@ min_probability_to_clear 0.80`（最后一项需要 `src/localization/rm_localiz
 
 ```bash
 # 直接 launch
-ros2 launch rm_nav_bringup bringup_mode.launch.py mode:=tdt     # T-DT 主线（默认）
-ros2 launch rm_nav_bringup bringup_mode.launch.py mode:=bit     # BIT 的 MINCO 插件对（实验）
-ros2 launch rm_nav_bringup bringup_mode.launch.py mode:=std     # 原版 nav2（navfn+dwb），对照组
+ros2 launch rm_nav_bringup bringup_mode.launch.py preset:=tdt     # T-DT 主线（默认）
+ros2 launch rm_nav_bringup bringup_mode.launch.py preset:=bit     # BIT 的 MINCO 插件对（实验）
+ros2 launch rm_nav_bringup bringup_mode.launch.py preset:=std     # 原版 nav2（navfn+dwb），对照组
 ```
 
-| mode | planner | controller | mask_impl | 局部障碍 | 状态 |
+| preset | planner | controller | mask_impl | 局部障碍 | 状态 |
 |---|---|---|---|---|---|
 | `tdt` | `tdt` | `rm_tdt_local` | `costmap` | `stvl` | **已验证**（主线）|
 | `bit` | `bit`（minco_planner）| `bit`（minco_controller）| `costmap` | `stvl` | 实验：插件能加载、数据已通，控制未调 |
 | `std` | `navfn` | `dwb` | `costmap` | `stvl` | 可起，未做性能对比 |
 
-槽位参数**显式覆盖优先**：`mode:=std planner:=smac2d` 会用 smac2d。
+槽位参数**显式覆盖优先**：`preset:=std planner:=smac2d` 会用 smac2d。
 
 ## 2. `run_sim.sh` 的全部开关
 
@@ -2475,7 +2475,8 @@ ros2 launch rm_nav_bringup bringup_mode.launch.py mode:=std     # 原版 nav2（
 
 | 变量 | 作用 | 例 |
 |---|---|---|
-| `MODE` | 走 `bringup_mode.launch.py` | `MODE=std` |
+| `PRESET` | 走 `bringup_mode.launch.py` 的规划/控制预设（tdt/bit/std） | `PRESET=std` |
+| `MODE` | 旧名，等价于 `PRESET`（保留兼容） | `MODE=std` |
 | `MAP_YAML` | 换静态地图（绝对路径）| `MAP_YAML=$PWD/src/bringup/rm_nav_bringup/map/RMUC2027_cad.yaml` |
 | `UWB=1` | 起 `/odom_ground_truth → /uwb_pose` 桥 + 换后端配置 | `UWB=1` |
 | `BACKEND_CONFIG` | 换 zlio 后端配置 | `BACKEND_CONFIG=tools/configs/zlio_backend_sim_uwb.yaml` |

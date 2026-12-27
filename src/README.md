@@ -14,7 +14,7 @@
 | **`rm_navigation/rm_navigation`** | nav2 参数集（base + planner/controller 槽位文件）、RViz 配置 |
 | **`rm_navigation/rm_goal_checker`** | 自定义 GoalChecker：拿 `/plan` 末点当目标（绕开 nav2 把"未到点"判成到达）|
 | **`rm_navigation/fake_vel_transform`** | `/cmd_vel` → `/cmd_vel_chassis` 的速度帧变换（无 minco 时用）|
-| **`rm_nav_bringup/`** | **启动与资产**：`launch/`、`map/`、`PCD/`、`urdf/`、`rviz/`；三套模式入口 `bringup_mode.launch.py` |
+| **`rm_nav_bringup/`** | **启动与资产**：`launch/`、`map/`、`PCD/`、`urdf/`、`rviz/`；三套预设入口 `bringup_mode.launch.py` |
 | **`rm_nav_interfaces/`** | 分层状态消息（`StageStatus`，`/nav/l0..l3/status`）|
 | **`rm_plan_msgs/`** | 规划器输出：时间参数化轨迹 + 安全走廊 |
 | **`rm_utils/`** | 运行期胶水/诊断（存档守卫、会话播报、LIO 外参断言）|

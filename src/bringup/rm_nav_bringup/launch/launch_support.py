@@ -1275,7 +1275,7 @@ def _check_mode_contract(context):
     本文件里大量节点 condition 是 `mode == 'nav'` / `'mapping'` / `'slam_nav'`；留空 ⇒
     既不建图也不导航（看起来"起了但什么都没动"）。其中一处还用
     `_Nav2ParamsForSlot._cfg(context, 'mode') or 'mapping'` 兜底，更掩盖问题。
-    这里在 t=0 明确报错（run_sim.sh / bringup_zlio / bringup_mode 都会自动传 mode）。
+    这里在 t=0 明确报错（run_sim.sh / bringup_zlio 会传场景 mode；bringup_mode 的 preset 不是场景 mode）。
     """
     mode = str(context.launch_configurations.get('mode', '')).strip()
     if mode not in ('mapping', 'slam_nav', 'nav'):

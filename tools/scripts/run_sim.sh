@@ -97,11 +97,12 @@ MAP_YAML="${MAP_YAML:-}"
 #   · backend_config 换成 tools/configs/zlio_backend_sim_uwb.yaml（uwb.enabled=true）
 #   目的：用"绝对位置观测"压住纯激光的定位跳变。
 UWB="${UWB:-0}"
-# ★★★ 2026-11-13：**三套一键模式**（走 bringup_mode.launch.py）：
-#   MODE=tdt  T-DT 主线（planner=tdt + nav=rm_tdt_local）—— 默认就是这个组合
-#   MODE=bit  BIT 的 MINCO 插件对（实验；自动起两条 topic 中继）
-#   MODE=std  原版 nav2（navfn + dwb），作对照基准
-MODE="${MODE:-}"
+# ★★★ 2026-11-13：**三套一键预设**（走 bringup_mode.launch.py）：
+#   PRESET=tdt  T-DT 主线（planner=tdt + nav=rm_tdt_local）—— 默认就是这个组合
+#   PRESET=bit  BIT 的 MINCO 插件对（实验；自动起两条 topic 中继）
+#   PRESET=std  原版 nav2（navfn + dwb），作对照基准
+#   （旧环境变量 MODE 仍兼容，作为 PRESET 的别名）
+PRESET="${PRESET:-${MODE:-}}"
 BACKEND_CONFIG="${BACKEND_CONFIG:-}"
 if [ "$UWB" = "1" ]; then
   BACKEND_CONFIG="${BACKEND_CONFIG:-$REPO/tools/configs/zlio_backend_sim_uwb.yaml}"
@@ -263,13 +264,13 @@ EXTRA_ARGS=()
 [ -n "$BACKEND_CONFIG" ] && EXTRA_ARGS+=("backend_config:=$BACKEND_CONFIG")
 
 LAUNCH_FILE="bringup_zlio.launch.py"
-if [ -n "$MODE" ]; then
-  # 模式档：mask_impl / local_obstacle 由 bringup_mode 决定，这里不再传（避免互相打架）
+if [ -n "$PRESET" ]; then
+  # 预设档：mask_impl / local_obstacle 由 bringup_mode 决定，这里不再传（避免互相打架）
   LAUNCH_FILE="bringup_mode.launch.py"
-  EXTRA_ARGS+=("mode:=$MODE")
+  EXTRA_ARGS+=("preset:=$PRESET")
   EXTRA_ARGS+=("gui:=$GUI_ARG")
   EXTRA_ARGS+=("stage_test:=${STAGE_TEST:-all}")
-  echo "  模式            = $MODE（$LAUNCH_FILE）"
+  echo "  预设            = $PRESET（$LAUNCH_FILE）"
 else
   EXTRA_ARGS+=("mask_impl:=$MASK")
   EXTRA_ARGS+=("local_obstacle:=$LOCAL_OBSTACLE")
